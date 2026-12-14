@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero-real Agent Policy (ZAP) · Luma AI</title>
+<meta name="description" content="Zero-real Agent Policy (ZAP): a 27B model trained only in simulation beats SOTA VLAs &amp; matches GPT-6 Astra on a real bimanual robot. It is 3× faster and 17× cheaper per task.">
+<link rel="canonical" href="https://zero-real.github.io/">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131621" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Luma AI">
+<meta property="og:title" content="Zero-real Agent Policy (ZAP)">
+<meta property="og:description" content="A 27B model trained only in simulation beats SOTA VLAs &amp; matches GPT-6 Astra on a real bimanual robot. It is 3× faster and 17× cheaper per task, with zero real-world training data.">
+<meta property="og:url" content="https://zero-real.github.io/">
+<meta property="og:image" content="https://zero-real.github.io/media/og.jpg?v=20261103b">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zero-real Agent Policy (ZAP): a real robot gripper setting a test tube into a rack, under the words “Trained only in simulation.”">
+<meta property="article:published_time" content="2026-10-26">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zero-real Agent Policy (ZAP)">
+<meta name="twitter:description" content="A 27B model trained only in simulation matches GPT-6 Astra on real hardware. 3× faster, 17× cheaper, zero real-world training data.">
+<meta name="twitter:image" content="https://zero-real.github.io/media/og.jpg?v=20261103b">
+<meta name="twitter:image:alt" content="Zero-real Agent Policy (ZAP): a real robot gripper setting a test tube into a rack, under the words “Trained only in simulation.”">
+
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/episode-explorer.css">
+<link rel="stylesheet" href="assets/css/orientation-widget.css">
+<link rel="preload" as="image" href="media/hero.jpg">
+<script src="assets/js/theme.js"></script>
+<script defer src="assets/js/orientation-widget.js"></script>
+<script defer src="assets/js/episode-explorer.js"></script>
+<script defer src="assets/js/site.js"></script>
+<script defer src="assets/js/sim2real.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="toc hide" id="toc" aria-label="Contents">
+  <div class="toc-in">
+    <div class="toc-h vh">Contents</div>
+    <ol>
+      <li><a href="#intro">Introduction</a></li>
+      <li><a href="#real">On a real robot</a></li>
+      <li><a href="#harness">Harness</a></li>
+      <li><a href="#diagnosis">What the base model lacks</a></li>
+      <li><a href="#training">Training in simulation</a></li>
+      <li><a href="#results">Simulation results</a></li>
+      <li><a href="#motion">Motion, not understanding</a></li>
+      <li><a href="#how">Under the hood</a></li>
+      <li><a href="#failures">Failures</a></li>
+      <li><a href="#lessons">What didn't work</a></li>
+      <li><a href="#takeaway">Takeaway</a></li>
+      <li><a href="#references">References</a></li>
+      <li><a href="#cite">Citation</a></li>
+    </ol>
+    <div class="toc-end"><button class="theme-btn" type="button" aria-label="Toggle dark theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg><span class="vh">Theme</span></button><a class="btn primary sm" href="https://arxiv.org/abs/2610.35817">Paper</a></div>
+  </div>
+</nav>
+
+<main id="main">
+<div id="top">
+<header class="hero">
+  <div class="meta">Luma AI <time datetime="2026-10-26">October 2026</time> <span class="venue">Accepted to CoRL 2026 Late Breaking Results</span> <button class="theme-btn" type="button" aria-label="Toggle dark theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg><span>Theme</span></button></div>
+  <h1><span class="nw"><em>Zero-real</em></span> <span class="nw">Agent Policy</span> <span class="acr">(ZAP)</span></h1>
+  <p class="sub">A 27B model trained only in simulation beats SOTA VLAs &amp; matches GPT-6 Astra on a real bimanual robot. It is 3× faster and 17× cheaper per task, with zero real-world training data, is as steerable as an LLM, and generalizes to new objects, tasks, and strategies.</p>
+  <div class="links"><a class="btn primary" href="https://arxiv.org/abs/2610.35817">Paper</a><a class="btn ghost" href="#cite">BibTeX</a></div>
+</header>
+<!-- HERO -->
+<figure class="hero-media wide" id="fig-hero" aria-label="Highlights from real-robot episodes">
+  <div data-video="hero" data-hero="1"></div>
+</figure>
+</div>
+
+<!-- HEADLINE -->
+<section class="wide" id="headline" aria-label="Summary">
+  <div class="strip">
+    <div class="stat"><div class="num">0</div><div class="lbl">real-world robot or teleoperation data used in training</div></div>
+    <div class="stat"><div class="num">97%</div><div class="lbl">real-world success, on par with GPT-6 Astra</div></div>
+    <div class="stat"><div class="num">3×</div><div class="lbl">faster: 146 s vs 397 s per task</div></div>
+    <div class="stat"><div class="num">17×</div><div class="lbl">cheaper: $0.29 vs $4.87 per task</div></div>
+  </div>
+  <div class="byline">
+    <div class="paper-title">Pretraining Knows What, Simulation Teaches How: Compositional Generalization for Agentic Robotics</div>
+    <div class="authors">Benjamin Pikus, Daniel Saunders, Mircea Mironenco, Salman Mohammadi, Mathew Mathew, Sirou Zhu, Divya Makkar, Xuhua Huang, Qinbo Li, Supreeth Narasimhaswamy, Siyuan Cen, Dejia Xu<sup>*</sup>, Shyamal Buch<sup>*</sup>, Thomas Neff<sup>*</sup></div>
+    <div class="author-note"><sup>*</sup>Equal advising</div>
+  </div>
+</section>
+
+<!-- INTRODUCTION -->
+<section class="sec part" id="intro" aria-labelledby="h-intro">
+  <div class="col part-head"><h2 class="part-title" id="h-intro">Introduction</h2></div>
+  <div class="col stack" id="why">
+    <h3 class="h-lead">Pretraining knows what, simulation teaches how</h3>
+    <p>GPT-6 Astra <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> has changed what the robotics community expects from frontier vision-language models. Controlling a robot through a tool harness, it significantly outperforms state-of-the-art vision-language-action models (VLAs) and world-action models (WAMs) <span class="cites">[<a class="cite" href="#ref-2">2</a>, <a class="cite" href="#ref-3">3</a>]</span>, and many now expect that robot policies will need frontier-scale models <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>. Yet a trillion-parameter model is slow and costs dollars per task.</p>
+    <p class="ask"><em>Could a much smaller vision-language model already have most of what is needed, given the right factorization and post-training?</em></p>
+    <p>We argue a robot policy composes two things:</p>
+    <div class="skd" id="skills">
+      <div><span class="skd-k">Semantic reasoning</span><p>What the task asks for in this scene</p></div>
+      <div><span class="skd-k">Motion control</span><p>How the robot moves to do it</p></div>
+    </div>
+  </div>
+  <div class="col stack sub-sec" id="approach">
+    <h3 class="h-lead">Zero-real Agent Policy</h3>
+    <p>We introduce <b>Zero-real Agent Policy (ZAP)</b>, which teaches a pretrained vision-language model the one skill it lacks: motion control. ZAP acts through a minimal harness: it sets end-effector poses and gripper openings, with no grasp macros or motion primitives, and the same harness runs in simulation and on hardware.</p>
+    <p>We teach it entirely in simulation, on deliberately simple pick-and-place tasks. The model learns from its own successes, first by fine-tuning on them and then with GRPO <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>. There is no frontier teacher to distill from, and no real-world robot data, whether teleoperation, demonstrations or real rollouts.</p>
+  </div>
+  <figure class="wide" id="fig-sim2real">
+    <div class="s2r" id="s2r" role="img" aria-label="Animated diagram: one ZAP model, 27B parameters, sits between two control loops. On the left, in simulation, it receives camera frames from a simple robot and sends back tool calls such as move_to and set_gripper while it trains on simple tasks. A dashed sim-to-real boundary marks zero real-world training data. On the right, the same model with the same tools receives frames from a real two-armed robot and sends tool calls that drive complex manipulation and reasoning it never saw in training. It matches GPT-6 Astra while being 3× faster and 17× cheaper."></div>
+    <figcaption><a class="fig-num" href="#fig-sim2real">Figure 1.</a> <span class="fig-name">Same agent, simulation to real world.</span> The same model learns to control a robot on simple simulated tasks, then controls a real robot on complex manipulation and reasoning tasks it never saw, with no real-world training data.</figcaption>
+  </figure>
+</section>
+
+<!-- ON A REAL ROBOT -->
+<section class="sec part" id="real" aria-labelledby="h-real">
+  <div class="col part-head"><h2 class="part-title" id="h-real">On a real robot</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Trained in simulation, tested on a real robot</h3>
+    <p>ZAP never sees a real robot during training. It learns to move on simple simulated tasks, then runs zero-shot on a real bimanual robot, on tasks whose objects, goals and strategies appear nowhere in training.</p>
+  </div>
+  <figure class="wide" id="fig-teaser">
+    <div class="tz">
+      <div class="tz-sim">
+        <div class="tz-h sim">Trained in simulation</div>
+        <div class="tz-sim-in">
+          <div class="tz-tile"><div data-video="teaser_sim_jug" data-tile="1"></div><div class="tz-cap"><b>Pick up the jug</b></div></div>
+          <div class="tz-tile"><div data-video="teaser_sim_remote" data-tile="1"></div><div class="tz-cap"><b>Put the remote on the keyboard</b></div></div>
+        </div>
+      </div>
+      <div class="tz-bridge" aria-hidden="true"><span class="tz-arrow"><svg viewBox="0 0 16 16"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+      <div class="tz-real">
+        <div class="tz-h real">Test on real robot</div>
+        <div class="tz-grid">
+          <div class="tz-tile"><div data-video="teaser_bananas" data-tile="1"></div><div class="tz-cap"><b>Three bananas in the grey bin</b></div></div>
+          <div class="tz-tile"><div data-video="teaser_rubiks" data-tile="1"></div><div class="tz-cap"><b>Rubik&#39;s cube into the bowl</b></div></div>
+          <div class="tz-tile"><div data-video="teaser_stack" data-tile="1"></div><div class="tz-cap"><b>Stack left block onto right block</b></div></div>
+          <div class="tz-tile"><div data-video="teaser_cup" data-tile="1"></div><div class="tz-cap"><b>White cup to the center of the table</b></div></div>
+        </div>
+      </div>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-teaser">Figure 2.</a> <span class="fig-name">Motion learned in simulation transfers to real.</span> Left: ZAP trains on simple simulated tasks. Right: the same weights transfer directly to a real robot, even though no real robot trajectories are seen during training.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="speed">
+    <h3 class="h-lead">3× faster and 17× cheaper</h3>
+    <p>On real-world tasks selected from RoboLab-120 <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>, ZAP matches the performance of GPT-6 Astra running in our harness.</p>
+  </div>
+  <figure class="wide" id="fig-success" style="max-width:980px">
+    <div class="bars one" id="bars"></div>
+    <figcaption><a class="fig-num" href="#fig-success">Figure 3.</a> <span class="fig-name">Real-world success rate.</span> Share of real-world trials solved, 30 trials per model (10 tasks, 3 trials each). Notice that ZAP and GPT-6 Astra (our harness) are level, while the base model we started from rarely succeeds. The Robocurve harness is from <span class="cites">[<a class="cite" href="#ref-7">7</a>, <a class="cite" href="#ref-8">8</a>]</span>.</figcaption>
+    <details class="trials-more">
+      <summary>Show per-task results (3 trials per task)</summary>
+      <figure id="fig-trials">
+        <div class="legend"><span><span class="dot s" aria-hidden="true"></span> success</span><span><span class="dot" aria-hidden="true"></span> failure</span><span class="muted">Hover or tap a dot for details.</span></div>
+        <div class="scroll-x"><div class="dm" id="dm"></div></div>
+        <figcaption><span class="fig-name">Per-task trials.</span> Task-specific results behind the success rates above, with 3 trials per task for each model: one dot per trial, filled for a success and hollow for a failure.</figcaption>
+      </figure>
+    </details>
+  </figure>
+  <div class="col stack">
+    <p>ZAP is far cheaper and faster. Below, both models tackle the same task, placing a can into the grey bin, side by side.</p>
+  </div>
+  <figure class="wide" id="fig-race">
+    <div class="race-ctl"><button class="btn ghost" id="race-play" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg><span>Replay</span></button><span class="small muted">Both clips play at 8× speed and start together.</span></div>
+    <div class="race">
+      <div class="lane ours" id="lane-ours">
+        <div class="lane-head"><span class="lane-name">ZAP<small>27B, trained in sim</small></span>
+          <div class="meters" aria-live="off"><div class="meter"><span class="v" data-t>0:00</span><span class="l">Real time</span></div><div class="meter"><span class="v" data-n>0</span><span class="l">Turn</span></div><div class="meter"><span class="v" data-c>$0.00</span><span class="l">Cost</span></div></div></div>
+        <div data-video="race_ours" data-race="ours"></div>
+      </div>
+      <div class="lane" id="lane-astra">
+        <div class="lane-head"><span class="lane-name">GPT-6 Astra<small>our harness</small></span>
+          <div class="meters" aria-live="off"><div class="meter"><span class="v" data-t>0:00</span><span class="l">Real time</span></div><div class="meter"><span class="v" data-n>0</span><span class="l">Turn</span></div><div class="meter"><span class="v" data-c>$0.00</span><span class="l">Cost</span></div></div></div>
+        <div data-video="race_astra" data-race="astra"></div>
+      </div>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-race">Figure 4.</a> <span class="fig-name">Same task, same harness.</span> ZAP places the can in 12 turns and 2:17 for $0.15; Astra takes 23 turns and 8:21 for $6.71. ZAP finishes while Astra is still partway through.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>ZAP and Astra solve tasks in a similar number of tool calls, but ZAP executes each tool call much faster and cheaper.</p>
+  </div>
+  <figure class="col" id="tab-cost">
+    <div class="scroll-x"><table class="tcost">
+      <thead><tr><th></th><th class="num zap">ZAP</th><th class="num">GPT-6 Astra</th></tr></thead>
+      <tbody>
+        <tr class="key"><td>Total time to solve a task</td><td class="num zap">146 s<small> ± 83</small></td><td class="num">397 s<small> ± 159</small></td></tr>
+        <tr class="sub"><td>Turns taken</td><td class="num">21.9<small> ± 10.9</small></td><td class="num">19.4<small> ± 8.0</small></td></tr>
+        <tr class="sub"><td>Time per turn</td><td class="num">6.2 s<small> ± 4.5</small></td><td class="num">19.0 s<small> ± 8.6</small></td></tr>
+        <tr class="key sep"><td>Cost per task</td><td class="num zap">$0.29<small> ± 0.16</small></td><td class="num">$4.87<small> ± 3.03</small></td></tr>
+      </tbody>
+    </table></div>
+    <figcaption><a class="fig-num" href="#tab-cost">Table 1.</a> <span class="fig-name">Mean ± std over real-world tasks.</span></figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="beyond">
+    <h3 class="h-lead">Composing the two skills on new real tasks</h3>
+    <p>What we find most exciting is that training only on simulated pick-and-place and stacking tasks carries over to a wide range of harder real-world tasks. The same model handles objects it never saw, goals it was never given, and kinds of manipulation it never practiced.</p>
+    <h4 class="h-sub">New objects, new goals</h4>
+    <p>The test tube, the rack and the goal are all new. The model works out the strategy itself: it turns the tube upright in the gripper and seats it in a hole that is hidden from its cameras at the moment of placement.</p>
+  </div>
+  <figure class="wide" id="fig-testtube">
+    <div data-video="real_test_tube"></div>
+    <figcaption><a class="fig-num" href="#fig-testtube">Figure 5.</a> <span class="fig-name">Single test tube.</span> Watch the agent grasp the tube lying on its side, rotate it upright in the gripper and lower it into a hole in the rack.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec">
+    <h4 class="h-sub">Steered by the prompt</h4>
+    <p>A VLA's behavior is tightly tied to its training distribution, so changing what you ask for often changes little about what it does <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>. ZAP inherits all the language steerability of language models: change the instruction and the strategy changes with it. <a href="#fig-testtube">Figure 5</a> used the default prompt, which lets the model pick any hole. Below, we ask it to place the tube in a hole at the top left of the rack instead.</p>
+  </div>
+  <figure class="wide" id="fig-steer">
+    <div data-video="real_test_tube_topleft" data-steer="1"></div>
+    <figcaption><a class="fig-num" href="#fig-steer">Figure 6.</a> <span class="fig-name">Steering the placement.</span> Same objects and starting scene as <a href="#fig-testtube">Figure 5</a>, with one change to the prompt. Compare where the tube ends up: any hole there, a top-left hole here.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="handoff">
+    <h4 class="h-sub">A bimanual handoff it never trained on</h4>
+    <p>We push this further by asking for a completely different strategy: hand the test tube from one arm to the other in mid-air, then place it in the rack. Training contains no bimanual interaction even close to a handoff.</p>
+    <p>Even so, the model carries out the whole sequence. Getting it right means timing the two grippers against each other: if the giving arm lets go too early the tube falls, and if the receiving arm comes in too low the two grippers collide.</p>
+  </div>
+  <figure class="wide" id="fig-handoff">
+    <div data-video="real_handoff"></div>
+    <figcaption><a class="fig-num" href="#fig-handoff">Figure 7.</a> <span class="fig-name">Mid-air handoff.</span> Watch the left arm descend onto the cap from above while the right arm holds the tube still, then take over for the placement.</figcaption>
+  </figure>
+
+  <div class="col stack">
+    <p>In this episode the model:</p>
+    <ul class="steps">
+      <li>Turns the tube so it points the right way, cap up.</li>
+      <li>Brings the right arm, holding the tube, to the middle of the table, above the rack.</li>
+      <li>Brings the left arm over the tube and descends from above, just far enough to grasp the cap but not so low that it hits the right arm.</li>
+      <li>Closes the left gripper, then opens the right one.</li>
+      <li>Moves the right arm out of the way.</li>
+      <li>Lowers the tube into a hole in the rack.</li>
+    </ul>
+  </div>
+
+  <div class="col stack sub-sec" id="reasoning">
+    <h4 class="h-sub">Reasoning past what the scene shows</h4>
+    <p>Not only can ZAP manipulate new objects to reach new goals, it can also reason about what a goal means. We ask it to draw an X in the center of a tic-tac-toe board. This is a new task, and it requires reasoning about two things: what a tic-tac-toe board is and where the X should go, and how to draw on a board with a marker.</p>
+    <p>The second is harder than it sounds. The model has to keep enough contact to leave a line throughout each stroke, without pressing so hard that it breaks or dislodges the marker. It does this with the same move tools it learned on pick-and-place tasks.</p>
+  </div>
+  <figure class="wide" id="fig-tictactoe">
+    <div data-video="real_tictactoe"></div>
+    <figcaption><a class="fig-num" href="#fig-tictactoe">Figure 8.</a> <span class="fig-name">Tic-tac-toe.</span> Watch the left wrist view as the two strokes of the X appear inside the center square.</figcaption>
+  </figure>
+
+  <div class="col stack">
+    <p>We also ask the model to make the winning move in a chess position. This again requires precise manipulation of an object, in a scene it has never seen: chess pieces are small, light and top-heavy, and tip over easily if grasped badly. It also requires reasoning about the rules and strategy of chess itself, to find the one move that delivers checkmate.</p>
+  </div>
+  <figure class="wide" id="fig-chess">
+    <div data-video="real_chess"></div>
+    <figcaption><a class="fig-num" href="#fig-chess">Figure 9.</a> <span class="fig-name">Chess.</span> The model reads the board, finds black's mate in one, then picks up the piece and sets it down on the target square.</figcaption>
+  </figure>
+
+  <div class="col stack">
+    <p>None of these objects, scenes or goals appear in training, and neither does drawing, a mid-air handoff or board-game reasoning. Pretraining brings the understanding of the world; simulation only had to teach the model how to move the robot.</p>
+  </div>
+</section>
+
+<!-- WHAT WE DID: break between the real-world showcase and the method -->
+<div class="chapter wide" id="method" role="separator" aria-label="What is ZAP"><span>What is ZAP</span></div>
+
+<!-- HARNESS -->
+<section class="sec part" id="harness" aria-labelledby="h-harness">
+  <div class="col part-head"><h2 class="part-title" id="h-harness">Harness</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">One harness, in simulation and on hardware</h3>
+    <p>The model acts only through tools. We frame each task as a conversation between the model and its environment: the model first writes a plan and names the objects to locate, then repeatedly issues perception and movement tool calls. On every turn it sees fresh camera images, perception results and the robot's measured state. It does not write a program that then runs blind. Because it decides again after every action, it can notice when a grasp slips or an object moves, and adjust.</p>
+    <p>Everything robot-specific lives in a declarative description, so the same harness runs on the simulated YAM, the real YAM and a Franka the model never trained on.</p>
+  </div>
+  <figure class="wide" id="fig-interface" style="max-width:1040px">
+    <div class="iface">
+      <div class="iface-col"><div class="iface-h sim">Sim YAM</div><div data-video="iface_yam_sim" data-tile="1"></div><div class="iface-d">2 arms × 6 joints<br>head + 2 wrist cameras</div></div>
+      <div class="iface-col"><div class="iface-h real">Real YAM <span>zero-shot</span></div><div data-video="iface_yam_real" data-tile="1"></div><div class="iface-d">2 arms × 6 joints<br>overhead + 2 wrist cameras</div></div>
+      <div class="iface-col"><div class="iface-h sim">Sim Franka <span>zero-shot, new robot</span></div><div data-video="iface_franka_sim" data-tile="1"></div><div class="iface-d">1 arm × 7 joints<br>2 overview + 1 wrist camera</div></div>
+    </div>
+    <div class="iface-box">
+      <div class="iface-bh"><b>Identical on every robot</b></div>
+      <dl>
+        <dt>Observe</dt><dd><code>"red bowl"#2 conf=0.942 … surface_centroid=&lt;0.584,0.135,0.026&gt; … top_z=0.058</code></dd>
+        <dt>Act</dt><dd><code>move_to(arm: x=0.584, y=0.135, z=0.18, slot_yaw=245, tilt=0)</code></dd>
+        <dt>Result</dt><dd><code>controller-reached, … TCP off-target 3mm, … rot-off 0deg</code></dd>
+      </dl>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-interface">Figure 10.</a> <span class="fig-name">Three robots, one interface.</span> Separate banana-in-bowl episodes on the simulated YAM we trained on, the real YAM, and a simulated single-arm Franka the model never trained on. Only the system prompt describing the robot and its cameras changes. The box shows one step from a Franka banana-in-bowl episode: what the model observed, the call it made and the controller's report, in the same format as on both YAMs.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>The harness has five tools. There are no grasp macros or motion primitives: we found that they raise the floor but also cap the ceiling. Every approach, grasp, lift and release is a sequence of <code>move_to</code> and <code>set_gripper</code> calls the model plans itself.</p>
+  </div>
+  <figure class="col" id="tab-tools">
+    <div class="scroll-x"><table>
+      <thead><tr><th>Tool</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>move_to</code></td><td>Moves one or both arms to a complete end-effector pose.</td></tr>
+        <tr><td><code>set_gripper</code></td><td>Sets each jaw opening, from 0 (closed) to 1 (fully open).</td></tr>
+        <tr><td><code>change_query</code></td><td>Sets the text descriptions of the objects that perception segments.</td></tr>
+        <tr><td><code>update_todo</code></td><td>Writes a short plan that is repeated in every later observation, so it survives when old turns are dropped from context.</td></tr>
+        <tr><td><code>done</code></td><td>Ends the episode.</td></tr>
+      </tbody>
+    </table></div>
+    <figcaption><a class="fig-num" href="#tab-tools">Table 2.</a> <span class="fig-name">The five tools.</span> The two motion tools take one entry per arm, and naming both arms in one call produces a single synchronized motion. Invalid calls are refused, with the reason given to the model. More on the orientation angles, observations and a full episode is <a href="#how">under the hood</a>.</figcaption>
+  </figure>
+</section>
+
+<!-- DIAGNOSIS -->
+<section class="sec part" id="diagnosis" aria-labelledby="h-diagnosis">
+  <div class="col part-head"><h2 class="part-title" id="h-diagnosis">What the base model lacks</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Pretraining knows what, but not how</h3>
+    <p>The harness works very well with frontier models like GPT-6 Astra but not with smaller VLMs. In the same harness, base Qwen 3.6 27B <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> succeeds on just 8.3% of RoboLab-120 scenes and 16.7% of real-world trials. A model can fail by missing either <b>semantic reasoning</b>, what the task asks for, or <b>motion control</b>, how to move the robot. We look at how base Qwen 3.6 27B does on both.</p>
+    <h4 class="h-sub">It understands the task</h4>
+    <p>In 95% of scenes, the base model's plan correctly identifies the target objects, the destination and the object order. In 70% of scenes, its perception query returns every target and destination object. But even in episodes where both hold, it completes the task only 9% of the time.</p>
+    <h4 class="h-sub">It cannot move the robot</h4>
+    <p>Only 36% of the base model's motion calls are correct. 32% are refused by the controller because the requested pose is physically impossible, 15% are misdirected (the right intent but the wrong pose, such as a grasp that stops above the object), and 16% are pointless, such as carrying an empty gripper. The failures mostly come from motion, not from understanding.</p>
+  </div>
+  <figure class="wide" id="fig-motion" style="max-width:980px">
+    <div class="mbars" id="motion-bars"></div>
+    <figcaption><a class="fig-num" href="#fig-motion">Figure 11.</a> <span class="fig-name">Where the motion goes wrong.</span> Every move command both models issued on RoboLab-120, sorted into four categories: correct; physically impossible; misdirected, with the right intent but the wrong pose, such as grasping too high above the object; and pointless, executed on a false premise, such as carrying an empty gripper. ZAP is shown for comparison; we come back to it <a href="#motion">below</a>.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>The same pattern holds on the real rig: the base model reads the scene and plans the right pick, but cannot turn that plan into the right motion.</p>
+  </div>
+  <figure class="col" id="fig-qwen-real">
+    <div data-video="qwen_base_real"></div>
+    <figcaption><a class="fig-num" href="#fig-qwen-real">Figure 12.</a> <span class="fig-name">Base Qwen 3.6 27B on the real robot.</span> Wrist camera, same harness, no motion training. It finds the Rubik's cube and lowers the gripper onto it, but doesn't descend far enough and grasps too high.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>Pretraining brings the semantic reasoning, the <em>what</em> of a task, but not the motion control, the <em>how</em>. So motion control is the only skill ZAP has to teach, and it teaches it from first principles, without distilling from a frontier model.</p>
+  </div>
+</section>
+
+<!-- TRAINING -->
+<section class="sec part" id="training" aria-labelledby="h-training">
+  <div class="col part-head"><h2 class="part-title" id="h-training">Training in simulation</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Simulation teaches how</h3>
+    <p>We close that gap by teaching motion control in simulation, and nothing else. We build our simulated tasks in Isaac Sim <span class="cites">[<a class="cite" href="#ref-12">12</a>]</span>, with simulated YAM arms whose cameras and arm dynamics are calibrated against the real ones. We design 40 tasks, none of which appear in RoboLab-120, that exercise everyday object manipulation: grasping and lifting, single- and multi-object pick and place, stacking, and reorientation.</p>
+    <p>The goals are deliberately simple, and none requires deep reasoning. That lets us test whether motion control learned on simple tasks can combine with pretrained semantic reasoning to solve tasks with new goals and strategies. We never introduce any real-world action or teleoperation data; all learning is performed in simulation.</p>
+  </div>
+  <figure class="wide" id="fig-pipeline" style="max-width:1040px">
+    <div class="pl">
+      <svg class="pl-svg pl-wide" viewBox="0 0 940 312" width="940" height="312" role="img" aria-labelledby="pl-w-t pl-w-d"><title id="pl-w-t">How ZAP learns motion</title><desc id="pl-w-d">The base VLM, Qwen 3.6 27B, runs a short GRPO warm-up and a prefix-tree search in simulation. Both yield the model's own successful episodes, 3.9k traces, which are used for SFT. A long GRPO run with dense reward on 40 tasks then produces ZAP. Dots show how far each task gets, from approach, grasp, lift and place to success; they fill in as training goes on.</desc><rect class="pl-chip" x="12" y="117" width="64" height="46" rx="9"/><text class="pl-ct" x="44" y="137" text-anchor="middle">base</text><text class="pl-cs" x="44" y="153" text-anchor="middle">VLM</text><text class="pl-s" x="44" y="184" text-anchor="middle">Qwen 3.6 27B</text><rect class="pl-panel" x="108" y="14" width="196" height="118" rx="14"/><text class="pl-t" x="124" y="41">GRPO warm-up</text><circle class="pl-off" cx="164" cy="64" r="7.2"/><path class="pl-on" d="M164 64V56.8A7.2 7.2 0 1 1 159.8 58.2Z"/><circle class="pl-off" cx="185" cy="64" r="7.2"/><path class="pl-on" d="M185 64V56.8A7.2 7.2 0 1 1 180.8 58.2Z"/><circle class="pl-off" cx="206" cy="64" r="7.2"/><path class="pl-on" d="M206 64V56.8A7.2 7.2 0 1 1 201.8 58.2Z"/><circle class="pl-off" cx="227" cy="64" r="7.2"/><path class="pl-on" d="M227 64V56.8A7.2 7.2 0 1 1 222.8 58.2Z"/><circle class="pl-on" cx="248" cy="64" r="7.2"/><circle class="pl-off" cx="164" cy="85" r="7.2"/><circle class="pl-off" cx="185" cy="85" r="7.2"/><circle class="pl-off" cx="206" cy="85" r="7.2"/><path class="pl-on" d="M206 85V77.8A7.2 7.2 0 1 1 199.2 87.2Z"/><circle class="pl-off" cx="227" cy="85" r="7.2"/><path class="pl-on" d="M227 85V77.8A7.2 7.2 0 1 1 220.2 87.2Z"/><circle class="pl-off" cx="248" cy="85" r="7.2"/><path class="pl-on" d="M248 85V77.8A7.2 7.2 0 1 1 243.8 79.2Z"/><circle class="pl-off" cx="164" cy="106" r="7.2"/><circle class="pl-off" cx="185" cy="106" r="7.2"/><circle class="pl-off" cx="206" cy="106" r="7.2"/><circle class="pl-off" cx="227" cy="106" r="7.2"/><circle class="pl-off" cx="248" cy="106" r="7.2"/><path class="pl-on" d="M248 106V98.8A7.2 7.2 0 1 1 241.2 108.2Z"/><path class="pl-ax-l" d="M154 119H258"/><path class="pl-ax" d="M262 119L257 121.5L257 116.5Z"/><rect class="pl-panel" x="108" y="148" width="196" height="118" rx="14"/><text class="pl-t" x="124" y="175">Prefix-tree search</text><path class="pl-edge" d="M208 194L182 220"/><path class="pl-edge" d="M182 220L167.7 246"/><path class="pl-edge" d="M182 220L196.3 246"/><path class="pl-edge" d="M234 220L219.7 246"/><path class="pl-win-l" d="M208 194L234 220"/><path class="pl-win-l" d="M234 220L248.3 246"/><circle class="pl-path" cx="208" cy="194" r="6.5"/><circle class="pl-node" cx="182" cy="220" r="6.5"/><circle class="pl-path" cx="234" cy="220" r="6.5"/><circle class="pl-node" cx="167.7" cy="246" r="6.5"/><circle class="pl-node" cx="196.3" cy="246" r="6.5"/><circle class="pl-node" cx="219.7" cy="246" r="6.5"/><circle class="pl-on" cx="248.3" cy="246" r="7.5"/><path class="pl-x" d="M163.7 242L171.7 250M171.7 242L163.7 250"/><path class="pl-x" d="M215.7 242L223.7 250M223.7 242L215.7 250"/><path class="pl-a-l" d="M76 140L92 140L92 73L102 73"/><path class="pl-a" d="M108 73L101 76.5L101 69.5Z"/><path class="pl-a-l" d="M92 140L92 207L102 207"/><path class="pl-a" d="M108 207L101 210.5L101 203.5Z"/><path class="pl-d-l" d="M304 73C334 73 336 98 347.3 108.6"/><path class="pl-d" d="M351.7 112.7L344.2 110.5L349 105.4Z"/><path class="pl-d-l" d="M304 207C334 207 336 182 347.3 171.4"/><path class="pl-d" d="M351.7 167.3L349 174.6L344.2 169.5Z"/><circle class="pl-pool" cx="386" cy="140" r="44"/><circle class="pl-on" cx="386" cy="140" r="6.8"/><circle class="pl-on" cx="407.8" cy="140" r="6.8"/><circle class="pl-on" cx="364.2" cy="140" r="6.8"/><circle class="pl-on" cx="396.9" cy="121.1" r="6.8"/><circle class="pl-on" cx="375.1" cy="121.1" r="6.8"/><circle class="pl-on" cx="396.9" cy="158.9" r="6.8"/><circle class="pl-on" cx="375.1" cy="158.9" r="6.8"/><text class="pl-dt" x="386" y="206" text-anchor="middle">successful</text><text class="pl-dt" x="386" y="222" text-anchor="middle">episodes</text><text class="pl-ds" x="386" y="239" text-anchor="middle">3.9k traces</text><path class="pl-d-l" d="M430 140L458 140"/><path class="pl-d" d="M464 140L457 143.5L457 136.5Z"/><rect class="pl-chip" x="464" y="120" width="60" height="40" rx="9"/><text class="pl-ct" x="494" y="145" text-anchor="middle">SFT</text><path class="pl-a-l" d="M524 140L550 140"/><path class="pl-a" d="M556 140L549 143.5L549 136.5Z"/><rect class="pl-panel" x="556" y="14" width="302" height="252" rx="14"/><text class="pl-t" x="572" y="41">GRPO</text><text class="pl-s" x="572" y="59">dense reward · 40 tasks</text><circle class="pl-off" cx="580" cy="84" r="7.2"/><path class="pl-on" d="M580 84V76.8A7.2 7.2 0 1 1 575.8 78.2Z"/><circle class="pl-off" cx="599.6" cy="84" r="7.2"/><path class="pl-on" d="M599.6 84V76.8A7.2 7.2 0 1 1 595.4 78.2Z"/><circle class="pl-off" cx="619.2" cy="84" r="7.2"/><path class="pl-on" d="M619.2 84V76.8A7.2 7.2 0 1 1 615 78.2Z"/><circle class="pl-on" cx="638.8" cy="84" r="7.2"/><circle class="pl-on" cx="658.4" cy="84" r="7.2"/><circle class="pl-on" cx="678" cy="84" r="7.2"/><circle class="pl-on" cx="697.6" cy="84" r="7.2"/><circle class="pl-on" cx="717.2" cy="84" r="7.2"/><circle class="pl-on" cx="736.8" cy="84" r="7.2"/><circle class="pl-on" cx="756.4" cy="84" r="7.2"/><circle class="pl-on" cx="776" cy="84" r="7.2"/><circle class="pl-on" cx="795.6" cy="84" r="7.2"/><circle class="pl-on" cx="815.2" cy="84" r="7.2"/><circle class="pl-on" cx="834.8" cy="84" r="7.2"/><circle class="pl-off" cx="580" cy="105" r="7.2"/><circle class="pl-off" cx="599.6" cy="105" r="7.2"/><path class="pl-on" d="M599.6 105V97.8A7.2 7.2 0 1 1 592.8 107.2Z"/><circle class="pl-off" cx="619.2" cy="105" r="7.2"/><path class="pl-on" d="M619.2 105V97.8A7.2 7.2 0 1 1 612.4 107.2Z"/><circle class="pl-off" cx="638.8" cy="105" r="7.2"/><path class="pl-on" d="M638.8 105V97.8A7.2 7.2 0 1 1 634.6 99.2Z"/><circle class="pl-off" cx="658.4" cy="105" r="7.2"/><path class="pl-on" d="M658.4 105V97.8A7.2 7.2 0 1 1 654.2 99.2Z"/><circle class="pl-off" cx="678" cy="105" r="7.2"/><path class="pl-on" d="M678 105V97.8A7.2 7.2 0 1 1 673.8 99.2Z"/><circle class="pl-on" cx="697.6" cy="105" r="7.2"/><circle class="pl-on" cx="717.2" cy="105" r="7.2"/><circle class="pl-on" cx="736.8" cy="105" r="7.2"/><circle class="pl-on" cx="756.4" cy="105" r="7.2"/><circle class="pl-on" cx="776" cy="105" r="7.2"/><circle class="pl-on" cx="795.6" cy="105" r="7.2"/><circle class="pl-on" cx="815.2" cy="105" r="7.2"/><circle class="pl-on" cx="834.8" cy="105" r="7.2"/><circle class="pl-off" cx="580" cy="126" r="7.2"/><circle class="pl-off" cx="599.6" cy="126" r="7.2"/><circle class="pl-off" cx="619.2" cy="126" r="7.2"/><path class="pl-on" d="M619.2 126V118.8A7.2 7.2 0 0 1 623.4 131.8Z"/><circle class="pl-off" cx="638.8" cy="126" r="7.2"/><path class="pl-on" d="M638.8 126V118.8A7.2 7.2 0 1 1 632 128.2Z"/><circle class="pl-off" cx="658.4" cy="126" r="7.2"/><path class="pl-on" d="M658.4 126V118.8A7.2 7.2 0 1 1 651.6 128.2Z"/><circle class="pl-off" cx="678" cy="126" r="7.2"/><path class="pl-on" d="M678 126V118.8A7.2 7.2 0 1 1 671.2 128.2Z"/><circle class="pl-off" cx="697.6" cy="126" r="7.2"/><path class="pl-on" d="M697.6 126V118.8A7.2 7.2 0 1 1 693.4 120.2Z"/><circle class="pl-off" cx="717.2" cy="126" r="7.2"/><path class="pl-on" d="M717.2 126V118.8A7.2 7.2 0 1 1 713 120.2Z"/><circle class="pl-on" cx="736.8" cy="126" r="7.2"/><circle class="pl-on" cx="756.4" cy="126" r="7.2"/><circle class="pl-on" cx="776" cy="126" r="7.2"/><circle class="pl-on" cx="795.6" cy="126" r="7.2"/><circle class="pl-on" cx="815.2" cy="126" r="7.2"/><circle class="pl-on" cx="834.8" cy="126" r="7.2"/><circle class="pl-off" cx="580" cy="147" r="7.2"/><circle class="pl-off" cx="599.6" cy="147" r="7.2"/><circle class="pl-off" cx="619.2" cy="147" r="7.2"/><circle class="pl-off" cx="638.8" cy="147" r="7.2"/><path class="pl-on" d="M638.8 147V139.8A7.2 7.2 0 0 1 643 152.8Z"/><circle class="pl-off" cx="658.4" cy="147" r="7.2"/><path class="pl-on" d="M658.4 147V139.8A7.2 7.2 0 0 1 662.6 152.8Z"/><circle class="pl-off" cx="678" cy="147" r="7.2"/><path class="pl-on" d="M678 147V139.8A7.2 7.2 0 0 1 682.2 152.8Z"/><circle class="pl-off" cx="697.6" cy="147" r="7.2"/><path class="pl-on" d="M697.6 147V139.8A7.2 7.2 0 1 1 690.8 149.2Z"/><circle class="pl-off" cx="717.2" cy="147" r="7.2"/><path class="pl-on" d="M717.2 147V139.8A7.2 7.2 0 1 1 710.4 149.2Z"/><circle class="pl-off" cx="736.8" cy="147" r="7.2"/><path class="pl-on" d="M736.8 147V139.8A7.2 7.2 0 1 1 732.6 141.2Z"/><circle class="pl-off" cx="756.4" cy="147" r="7.2"/><path class="pl-on" d="M756.4 147V139.8A7.2 7.2 0 1 1 752.2 141.2Z"/><circle class="pl-on" cx="776" cy="147" r="7.2"/><circle class="pl-on" cx="795.6" cy="147" r="7.2"/><circle class="pl-on" cx="815.2" cy="147" r="7.2"/><circle class="pl-on" cx="834.8" cy="147" r="7.2"/><circle class="pl-off" cx="580" cy="168" r="7.2"/><circle class="pl-off" cx="599.6" cy="168" r="7.2"/><circle class="pl-off" cx="619.2" cy="168" r="7.2"/><circle class="pl-off" cx="638.8" cy="168" r="7.2"/><circle class="pl-off" cx="658.4" cy="168" r="7.2"/><circle class="pl-off" cx="678" cy="168" r="7.2"/><circle class="pl-off" cx="697.6" cy="168" r="7.2"/><path class="pl-on" d="M697.6 168V160.8A7.2 7.2 0 0 1 701.8 173.8Z"/><circle class="pl-off" cx="717.2" cy="168" r="7.2"/><path class="pl-on" d="M717.2 168V160.8A7.2 7.2 0 0 1 721.4 173.8Z"/><circle class="pl-off" cx="736.8" cy="168" r="7.2"/><path class="pl-on" d="M736.8 168V160.8A7.2 7.2 0 1 1 730 170.2Z"/><circle class="pl-off" cx="756.4" cy="168" r="7.2"/><path class="pl-on" d="M756.4 168V160.8A7.2 7.2 0 1 1 749.6 170.2Z"/><circle class="pl-off" cx="776" cy="168" r="7.2"/><path class="pl-on" d="M776 168V160.8A7.2 7.2 0 1 1 771.8 162.2Z"/><circle class="pl-on" cx="795.6" cy="168" r="7.2"/><circle class="pl-on" cx="815.2" cy="168" r="7.2"/><circle class="pl-on" cx="834.8" cy="168" r="7.2"/><circle class="pl-off" cx="580" cy="189" r="7.2"/><circle class="pl-off" cx="599.6" cy="189" r="7.2"/><circle class="pl-off" cx="619.2" cy="189" r="7.2"/><circle class="pl-off" cx="638.8" cy="189" r="7.2"/><circle class="pl-off" cx="658.4" cy="189" r="7.2"/><circle class="pl-off" cx="678" cy="189" r="7.2"/><circle class="pl-off" cx="697.6" cy="189" r="7.2"/><circle class="pl-off" cx="717.2" cy="189" r="7.2"/><circle class="pl-off" cx="736.8" cy="189" r="7.2"/><path class="pl-on" d="M736.8 189V181.8A7.2 7.2 0 0 1 741 194.8Z"/><circle class="pl-off" cx="756.4" cy="189" r="7.2"/><path class="pl-on" d="M756.4 189V181.8A7.2 7.2 0 0 1 760.6 194.8Z"/><circle class="pl-off" cx="776" cy="189" r="7.2"/><path class="pl-on" d="M776 189V181.8A7.2 7.2 0 1 1 769.2 191.2Z"/><circle class="pl-off" cx="795.6" cy="189" r="7.2"/><path class="pl-on" d="M795.6 189V181.8A7.2 7.2 0 1 1 791.4 183.2Z"/><circle class="pl-on" cx="815.2" cy="189" r="7.2"/><circle class="pl-on" cx="834.8" cy="189" r="7.2"/><circle class="pl-off" cx="580" cy="210" r="7.2"/><circle class="pl-off" cx="599.6" cy="210" r="7.2"/><circle class="pl-off" cx="619.2" cy="210" r="7.2"/><circle class="pl-off" cx="638.8" cy="210" r="7.2"/><circle class="pl-off" cx="658.4" cy="210" r="7.2"/><circle class="pl-off" cx="678" cy="210" r="7.2"/><circle class="pl-off" cx="697.6" cy="210" r="7.2"/><circle class="pl-off" cx="717.2" cy="210" r="7.2"/><circle class="pl-off" cx="736.8" cy="210" r="7.2"/><circle class="pl-off" cx="756.4" cy="210" r="7.2"/><circle class="pl-off" cx="776" cy="210" r="7.2"/><path class="pl-on" d="M776 210V202.8A7.2 7.2 0 0 1 780.2 215.8Z"/><circle class="pl-off" cx="795.6" cy="210" r="7.2"/><path class="pl-on" d="M795.6 210V202.8A7.2 7.2 0 1 1 788.8 212.2Z"/><circle class="pl-off" cx="815.2" cy="210" r="7.2"/><path class="pl-on" d="M815.2 210V202.8A7.2 7.2 0 1 1 811 204.2Z"/><circle class="pl-on" cx="834.8" cy="210" r="7.2"/><path class="pl-ax-l" d="M572 232H838"/><path class="pl-ax" d="M842 232L837 234.5L837 229.5Z"/><text class="pl-s" x="842" y="248" text-anchor="end">training</text><path class="pl-a-l" d="M858 140L868 140"/><path class="pl-a" d="M874 140L867 143.5L867 136.5Z"/><rect class="pl-chip ours" x="874" y="120" width="64" height="40" rx="9"/><text class="pl-ct ours" x="906" y="145" text-anchor="middle">ZAP</text><g class="pl-leg"><circle class="pl-off" cx="296" cy="300" r="6"/><path class="pl-on" d="M296 300V294A6 6 0 0 1 301.7 298.1Z"/><text class="pl-l" x="308" y="304.5">approach</text><circle class="pl-off" cx="390" cy="300" r="6"/><path class="pl-on" d="M390 300V294A6 6 0 0 1 393.5 304.9Z"/><text class="pl-l" x="402" y="304.5">grasp</text><circle class="pl-off" cx="464" cy="300" r="6"/><path class="pl-on" d="M464 300V294A6 6 0 1 1 458.3 301.9Z"/><text class="pl-l" x="476" y="304.5">lift</text><circle class="pl-off" cx="522" cy="300" r="6"/><path class="pl-on" d="M522 300V294A6 6 0 1 1 518.5 295.1Z"/><text class="pl-l" x="534" y="304.5">place</text><circle class="pl-on" cx="594" cy="300" r="6"/><text class="pl-l" x="606" y="304.5">success</text></g></svg>
+      <svg class="pl-svg pl-tall" viewBox="0 0 340 798" width="340" height="798" role="img" aria-labelledby="pl-v-t pl-v-d"><title id="pl-v-t">How ZAP learns motion</title><desc id="pl-v-d">The base VLM, Qwen 3.6 27B, runs a short GRPO warm-up and a prefix-tree search in simulation. Both yield the model's own successful episodes, 3.9k traces, which are used for SFT. A long GRPO run with dense reward on 40 tasks then produces ZAP. Dots show how far each task gets, from approach, grasp, lift and place to success; they fill in as training goes on.</desc><rect class="pl-chip" x="138" y="7" width="64" height="46" rx="9"/><text class="pl-ct" x="170" y="27" text-anchor="middle">base</text><text class="pl-cs" x="170" y="43" text-anchor="middle">VLM</text><text class="pl-s" x="212.0" y="35">Qwen 3.6 27B</text><path class="pl-a-l" d="M170 53L170 70L81 70L81 86"/><path class="pl-a" d="M81 92L77.5 85L84.5 85Z"/><path class="pl-a-l" d="M170 70L259 70L259 86"/><path class="pl-a" d="M259 92L255.5 85L262.5 85Z"/><rect class="pl-panel" x="0" y="92" width="162" height="128" rx="14"/><text class="pl-t" x="16" y="119">GRPO warm-up</text><circle class="pl-off" cx="33" cy="144" r="7.2"/><path class="pl-on" d="M33 144V136.8A7.2 7.2 0 1 1 28.8 138.2Z"/><circle class="pl-off" cx="57" cy="144" r="7.2"/><path class="pl-on" d="M57 144V136.8A7.2 7.2 0 1 1 52.8 138.2Z"/><circle class="pl-off" cx="81" cy="144" r="7.2"/><path class="pl-on" d="M81 144V136.8A7.2 7.2 0 1 1 76.8 138.2Z"/><circle class="pl-off" cx="105" cy="144" r="7.2"/><path class="pl-on" d="M105 144V136.8A7.2 7.2 0 1 1 100.8 138.2Z"/><circle class="pl-on" cx="129" cy="144" r="7.2"/><circle class="pl-off" cx="33" cy="166" r="7.2"/><circle class="pl-off" cx="57" cy="166" r="7.2"/><circle class="pl-off" cx="81" cy="166" r="7.2"/><path class="pl-on" d="M81 166V158.8A7.2 7.2 0 1 1 74.2 168.2Z"/><circle class="pl-off" cx="105" cy="166" r="7.2"/><path class="pl-on" d="M105 166V158.8A7.2 7.2 0 1 1 98.2 168.2Z"/><circle class="pl-off" cx="129" cy="166" r="7.2"/><path class="pl-on" d="M129 166V158.8A7.2 7.2 0 1 1 124.8 160.2Z"/><circle class="pl-off" cx="33" cy="188" r="7.2"/><circle class="pl-off" cx="57" cy="188" r="7.2"/><circle class="pl-off" cx="81" cy="188" r="7.2"/><circle class="pl-off" cx="105" cy="188" r="7.2"/><circle class="pl-off" cx="129" cy="188" r="7.2"/><path class="pl-on" d="M129 188V180.8A7.2 7.2 0 1 1 122.2 190.2Z"/><path class="pl-ax-l" d="M22 204H142"/><path class="pl-ax" d="M146 204L141 206.5L141 201.5Z"/><rect class="pl-panel" x="178" y="92" width="162" height="128" rx="14"/><text class="pl-t" x="194" y="119">Prefix-tree search</text><path class="pl-edge" d="M259 144L235 168"/><path class="pl-edge" d="M235 168L221.8 192"/><path class="pl-edge" d="M235 168L248.2 192"/><path class="pl-edge" d="M283 168L269.8 192"/><path class="pl-win-l" d="M259 144L283 168"/><path class="pl-win-l" d="M283 168L296.2 192"/><circle class="pl-path" cx="259" cy="144" r="6"/><circle class="pl-node" cx="235" cy="168" r="6"/><circle class="pl-path" cx="283" cy="168" r="6"/><circle class="pl-node" cx="221.8" cy="192" r="6"/><circle class="pl-node" cx="248.2" cy="192" r="6"/><circle class="pl-node" cx="269.8" cy="192" r="6"/><circle class="pl-on" cx="296.2" cy="192" r="7"/><path class="pl-x" d="M218.1 188.3L225.5 195.7M225.5 188.3L218.1 195.7"/><path class="pl-x" d="M266.1 188.3L273.5 195.7M273.5 188.3L266.1 195.7"/><path class="pl-d-l" d="M81 220C81 250 122 244 141.4 260.2"/><path class="pl-d" d="M146 264L138.4 262.2L142.9 256.8Z"/><path class="pl-d-l" d="M259 220C259 250 218 244 198.6 260.2"/><path class="pl-d" d="M194 264L197.1 256.8L201.6 262.2Z"/><circle class="pl-pool" cx="170" cy="296" r="40"/><circle class="pl-on" cx="170" cy="296" r="6.2"/><circle class="pl-on" cx="189.8" cy="296" r="6.2"/><circle class="pl-on" cx="150.2" cy="296" r="6.2"/><circle class="pl-on" cx="179.9" cy="278.7" r="6.2"/><circle class="pl-on" cx="160.1" cy="278.7" r="6.2"/><circle class="pl-on" cx="179.9" cy="313.3" r="6.2"/><circle class="pl-on" cx="160.1" cy="313.3" r="6.2"/><text class="pl-dt" x="224.0" y="284">successful</text><text class="pl-dt" x="224.0" y="300">episodes</text><text class="pl-ds" x="224.0" y="317">3.9k traces</text><path class="pl-d-l" d="M170 336L170 360"/><path class="pl-d" d="M170 366L166.5 359L173.5 359Z"/><rect class="pl-chip" x="140" y="366" width="60" height="40" rx="9"/><text class="pl-ct" x="170" y="391" text-anchor="middle">SFT</text><path class="pl-a-l" d="M170 406L170 430"/><path class="pl-a" d="M170 436L166.5 429L173.5 429Z"/><rect class="pl-panel" x="0" y="436" width="340" height="258" rx="14"/><text class="pl-t" x="16" y="463">GRPO</text><text class="pl-s" x="16" y="481">dense reward · 40 tasks</text><circle class="pl-off" cx="26" cy="512" r="7.2"/><path class="pl-on" d="M26 512V504.8A7.2 7.2 0 1 1 21.8 506.2Z"/><circle class="pl-off" cx="48.1" cy="512" r="7.2"/><path class="pl-on" d="M48.1 512V504.8A7.2 7.2 0 1 1 43.9 506.2Z"/><circle class="pl-off" cx="70.2" cy="512" r="7.2"/><path class="pl-on" d="M70.2 512V504.8A7.2 7.2 0 1 1 66 506.2Z"/><circle class="pl-on" cx="92.3" cy="512" r="7.2"/><circle class="pl-on" cx="114.4" cy="512" r="7.2"/><circle class="pl-on" cx="136.5" cy="512" r="7.2"/><circle class="pl-on" cx="158.6" cy="512" r="7.2"/><circle class="pl-on" cx="180.7" cy="512" r="7.2"/><circle class="pl-on" cx="202.8" cy="512" r="7.2"/><circle class="pl-on" cx="224.9" cy="512" r="7.2"/><circle class="pl-on" cx="247" cy="512" r="7.2"/><circle class="pl-on" cx="269.1" cy="512" r="7.2"/><circle class="pl-on" cx="291.2" cy="512" r="7.2"/><circle class="pl-on" cx="313.3" cy="512" r="7.2"/><circle class="pl-off" cx="26" cy="533.5" r="7.2"/><circle class="pl-off" cx="48.1" cy="533.5" r="7.2"/><path class="pl-on" d="M48.1 533.5V526.3A7.2 7.2 0 1 1 41.3 535.7Z"/><circle class="pl-off" cx="70.2" cy="533.5" r="7.2"/><path class="pl-on" d="M70.2 533.5V526.3A7.2 7.2 0 1 1 63.4 535.7Z"/><circle class="pl-off" cx="92.3" cy="533.5" r="7.2"/><path class="pl-on" d="M92.3 533.5V526.3A7.2 7.2 0 1 1 88.1 527.7Z"/><circle class="pl-off" cx="114.4" cy="533.5" r="7.2"/><path class="pl-on" d="M114.4 533.5V526.3A7.2 7.2 0 1 1 110.2 527.7Z"/><circle class="pl-off" cx="136.5" cy="533.5" r="7.2"/><path class="pl-on" d="M136.5 533.5V526.3A7.2 7.2 0 1 1 132.3 527.7Z"/><circle class="pl-on" cx="158.6" cy="533.5" r="7.2"/><circle class="pl-on" cx="180.7" cy="533.5" r="7.2"/><circle class="pl-on" cx="202.8" cy="533.5" r="7.2"/><circle class="pl-on" cx="224.9" cy="533.5" r="7.2"/><circle class="pl-on" cx="247" cy="533.5" r="7.2"/><circle class="pl-on" cx="269.1" cy="533.5" r="7.2"/><circle class="pl-on" cx="291.2" cy="533.5" r="7.2"/><circle class="pl-on" cx="313.3" cy="533.5" r="7.2"/><circle class="pl-off" cx="26" cy="555" r="7.2"/><circle class="pl-off" cx="48.1" cy="555" r="7.2"/><circle class="pl-off" cx="70.2" cy="555" r="7.2"/><path class="pl-on" d="M70.2 555V547.8A7.2 7.2 0 0 1 74.4 560.8Z"/><circle class="pl-off" cx="92.3" cy="555" r="7.2"/><path class="pl-on" d="M92.3 555V547.8A7.2 7.2 0 1 1 85.5 557.2Z"/><circle class="pl-off" cx="114.4" cy="555" r="7.2"/><path class="pl-on" d="M114.4 555V547.8A7.2 7.2 0 1 1 107.6 557.2Z"/><circle class="pl-off" cx="136.5" cy="555" r="7.2"/><path class="pl-on" d="M136.5 555V547.8A7.2 7.2 0 1 1 129.7 557.2Z"/><circle class="pl-off" cx="158.6" cy="555" r="7.2"/><path class="pl-on" d="M158.6 555V547.8A7.2 7.2 0 1 1 154.4 549.2Z"/><circle class="pl-off" cx="180.7" cy="555" r="7.2"/><path class="pl-on" d="M180.7 555V547.8A7.2 7.2 0 1 1 176.5 549.2Z"/><circle class="pl-on" cx="202.8" cy="555" r="7.2"/><circle class="pl-on" cx="224.9" cy="555" r="7.2"/><circle class="pl-on" cx="247" cy="555" r="7.2"/><circle class="pl-on" cx="269.1" cy="555" r="7.2"/><circle class="pl-on" cx="291.2" cy="555" r="7.2"/><circle class="pl-on" cx="313.3" cy="555" r="7.2"/><circle class="pl-off" cx="26" cy="576.5" r="7.2"/><circle class="pl-off" cx="48.1" cy="576.5" r="7.2"/><circle class="pl-off" cx="70.2" cy="576.5" r="7.2"/><circle class="pl-off" cx="92.3" cy="576.5" r="7.2"/><path class="pl-on" d="M92.3 576.5V569.3A7.2 7.2 0 0 1 96.5 582.3Z"/><circle class="pl-off" cx="114.4" cy="576.5" r="7.2"/><path class="pl-on" d="M114.4 576.5V569.3A7.2 7.2 0 0 1 118.6 582.3Z"/><circle class="pl-off" cx="136.5" cy="576.5" r="7.2"/><path class="pl-on" d="M136.5 576.5V569.3A7.2 7.2 0 0 1 140.7 582.3Z"/><circle class="pl-off" cx="158.6" cy="576.5" r="7.2"/><path class="pl-on" d="M158.6 576.5V569.3A7.2 7.2 0 1 1 151.8 578.7Z"/><circle class="pl-off" cx="180.7" cy="576.5" r="7.2"/><path class="pl-on" d="M180.7 576.5V569.3A7.2 7.2 0 1 1 173.9 578.7Z"/><circle class="pl-off" cx="202.8" cy="576.5" r="7.2"/><path class="pl-on" d="M202.8 576.5V569.3A7.2 7.2 0 1 1 198.6 570.7Z"/><circle class="pl-off" cx="224.9" cy="576.5" r="7.2"/><path class="pl-on" d="M224.9 576.5V569.3A7.2 7.2 0 1 1 220.7 570.7Z"/><circle class="pl-on" cx="247" cy="576.5" r="7.2"/><circle class="pl-on" cx="269.1" cy="576.5" r="7.2"/><circle class="pl-on" cx="291.2" cy="576.5" r="7.2"/><circle class="pl-on" cx="313.3" cy="576.5" r="7.2"/><circle class="pl-off" cx="26" cy="598" r="7.2"/><circle class="pl-off" cx="48.1" cy="598" r="7.2"/><circle class="pl-off" cx="70.2" cy="598" r="7.2"/><circle class="pl-off" cx="92.3" cy="598" r="7.2"/><circle class="pl-off" cx="114.4" cy="598" r="7.2"/><circle class="pl-off" cx="136.5" cy="598" r="7.2"/><circle class="pl-off" cx="158.6" cy="598" r="7.2"/><path class="pl-on" d="M158.6 598V590.8A7.2 7.2 0 0 1 162.8 603.8Z"/><circle class="pl-off" cx="180.7" cy="598" r="7.2"/><path class="pl-on" d="M180.7 598V590.8A7.2 7.2 0 0 1 184.9 603.8Z"/><circle class="pl-off" cx="202.8" cy="598" r="7.2"/><path class="pl-on" d="M202.8 598V590.8A7.2 7.2 0 1 1 196 600.2Z"/><circle class="pl-off" cx="224.9" cy="598" r="7.2"/><path class="pl-on" d="M224.9 598V590.8A7.2 7.2 0 1 1 218.1 600.2Z"/><circle class="pl-off" cx="247" cy="598" r="7.2"/><path class="pl-on" d="M247 598V590.8A7.2 7.2 0 1 1 242.8 592.2Z"/><circle class="pl-on" cx="269.1" cy="598" r="7.2"/><circle class="pl-on" cx="291.2" cy="598" r="7.2"/><circle class="pl-on" cx="313.3" cy="598" r="7.2"/><circle class="pl-off" cx="26" cy="619.5" r="7.2"/><circle class="pl-off" cx="48.1" cy="619.5" r="7.2"/><circle class="pl-off" cx="70.2" cy="619.5" r="7.2"/><circle class="pl-off" cx="92.3" cy="619.5" r="7.2"/><circle class="pl-off" cx="114.4" cy="619.5" r="7.2"/><circle class="pl-off" cx="136.5" cy="619.5" r="7.2"/><circle class="pl-off" cx="158.6" cy="619.5" r="7.2"/><circle class="pl-off" cx="180.7" cy="619.5" r="7.2"/><circle class="pl-off" cx="202.8" cy="619.5" r="7.2"/><path class="pl-on" d="M202.8 619.5V612.3A7.2 7.2 0 0 1 207 625.3Z"/><circle class="pl-off" cx="224.9" cy="619.5" r="7.2"/><path class="pl-on" d="M224.9 619.5V612.3A7.2 7.2 0 0 1 229.1 625.3Z"/><circle class="pl-off" cx="247" cy="619.5" r="7.2"/><path class="pl-on" d="M247 619.5V612.3A7.2 7.2 0 1 1 240.2 621.7Z"/><circle class="pl-off" cx="269.1" cy="619.5" r="7.2"/><path class="pl-on" d="M269.1 619.5V612.3A7.2 7.2 0 1 1 264.9 613.7Z"/><circle class="pl-on" cx="291.2" cy="619.5" r="7.2"/><circle class="pl-on" cx="313.3" cy="619.5" r="7.2"/><circle class="pl-off" cx="26" cy="641" r="7.2"/><circle class="pl-off" cx="48.1" cy="641" r="7.2"/><circle class="pl-off" cx="70.2" cy="641" r="7.2"/><circle class="pl-off" cx="92.3" cy="641" r="7.2"/><circle class="pl-off" cx="114.4" cy="641" r="7.2"/><circle class="pl-off" cx="136.5" cy="641" r="7.2"/><circle class="pl-off" cx="158.6" cy="641" r="7.2"/><circle class="pl-off" cx="180.7" cy="641" r="7.2"/><circle class="pl-off" cx="202.8" cy="641" r="7.2"/><circle class="pl-off" cx="224.9" cy="641" r="7.2"/><circle class="pl-off" cx="247" cy="641" r="7.2"/><path class="pl-on" d="M247 641V633.8A7.2 7.2 0 0 1 251.2 646.8Z"/><circle class="pl-off" cx="269.1" cy="641" r="7.2"/><path class="pl-on" d="M269.1 641V633.8A7.2 7.2 0 1 1 262.3 643.2Z"/><circle class="pl-off" cx="291.2" cy="641" r="7.2"/><path class="pl-on" d="M291.2 641V633.8A7.2 7.2 0 1 1 287 635.2Z"/><circle class="pl-on" cx="313.3" cy="641" r="7.2"/><path class="pl-ax-l" d="M16 660H320"/><path class="pl-ax" d="M324 660L319 662.5L319 657.5Z"/><text class="pl-s" x="324" y="676" text-anchor="end">training</text><path class="pl-a-l" d="M170 694L170 710"/><path class="pl-a" d="M170 716L166.5 709L173.5 709Z"/><rect class="pl-chip ours" x="138" y="716" width="64" height="40" rx="9"/><text class="pl-ct ours" x="170" y="741" text-anchor="middle">ZAP</text><g class="pl-leg"><circle class="pl-off" cx="14" cy="784" r="6"/><path class="pl-on" d="M14 784V778A6 6 0 0 1 19.7 782.1Z"/><text class="pl-l" x="26" y="788.5">approach</text><circle class="pl-off" cx="99" cy="784" r="6"/><path class="pl-on" d="M99 784V778A6 6 0 0 1 102.5 788.9Z"/><text class="pl-l" x="111" y="788.5">grasp</text><circle class="pl-off" cx="164" cy="784" r="6"/><path class="pl-on" d="M164 784V778A6 6 0 1 1 158.3 785.9Z"/><text class="pl-l" x="176" y="788.5">lift</text><circle class="pl-off" cx="213" cy="784" r="6"/><path class="pl-on" d="M213 784V778A6 6 0 1 1 209.5 779.1Z"/><text class="pl-l" x="225" y="788.5">place</text><circle class="pl-on" cx="276" cy="784" r="6"/><text class="pl-l" x="288" y="788.5">success</text></g></svg>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-pipeline">Figure 13.</a> <span class="fig-name">How ZAP learns motion.</span> Each dot shows how far a simulated episode gets, from approach to success. A short GRPO warm-up and a prefix-tree search collect the base model's own successful episodes; SFT on them seeds a long GRPO run with dense reward. No real-world data at any stage.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="seed">
+    <h3 class="h-sub">Seeding the model with its own successes</h3>
+    <p>A model that already covers the task space well is much easier to improve with RL, so we first fine-tune on successful agent traces. One option is rejection sampling from the base model or a larger open model. But this is prohibitively inefficient, and many tasks never succeed even after hundreds of samples per task.</p>
+    <p>Instead, we run a short GRPO warm-up from the off-the-shelf Qwen 3.6 27B, oversample the harder tasks, and mine its successful rollouts for fine-tuning. As the policy improves, harder tasks start to yield successes, so the data comes from a slightly evolved version of the model itself: a self-distillation loop that is close to on-policy. Prior compact robot agents distill from frontier-model trajectories <span class="cites">[<a class="cite" href="#ref-13">13</a>, <a class="cite" href="#ref-14">14</a>, <a class="cite" href="#ref-15">15</a>]</span>; ZAP has no teacher, so it is not bounded by one.</p>
+    <p>For tasks that never succeed even after the warm-up, we search a tree over partial episodes. A node is added each time a <code>move_to</code> or <code>set_gripper</code> call finishes and the scene comes to rest. To expand a node, we reset the simulator to the task's deterministic start, replay the node's stored actions, restore the agent's context, and sample a new continuation. Nodes are scored by how often their branches have succeeded, by task progress, and by how rarely they have been tried, and branches that keep failing are pruned. This found successful traces for several tasks that RL sampling never solved.</p>
+  </div>
+  <figure class="col" id="fig-tree">
+    <svg class="svg-fig" viewBox="0 0 560 250" width="560" height="250" role="img" aria-labelledby="tr-t tr-d"><title id="tr-t">Prefix-tree search</title><desc id="tr-d">Tree nodes are created after each physical action settles. Best-first search expands promising nodes, prunes failing branches, and finds a successful leaf.</desc><g id="tree-g"></g></svg>
+    <figcaption><a class="fig-num" href="#fig-tree">Figure 14.</a> <span class="fig-name">Prefix-tree search.</span> The search keeps returning to the most promising partial episode and branching from there, instead of starting every attempt from scratch. We allow up to about 1,000 leaves per task.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="rl">
+    <h3 class="h-sub">Reinforcement learning with dense reward</h3>
+    <p>The main GRPO run starts from the fine-tuned checkpoint and trains on all 40 tasks. The simulator knows exactly where every object is, so success can be checked automatically. But some tasks start with zero successes, and on those a pass/fail reward gives no signal at all: if every attempt fails, there is nothing to prefer. We instead give the model a dense ladder of partial credit to climb, designed per task type and judged on the final state of the scene.</p>
+  </div>
+  <figure class="col" id="fig-reward">
+    <div class="rl" id="reward-ladder" role="img" aria-label="Partial credit rises as a ladder: grasp 0.2, lift 0.75, transport 0.9. Success, far above, earns 5.0.">
+      <div class="rl-goal"><svg class="rl-gi" viewBox="36 0 48 74" aria-hidden="true"><path d="M46 50L50 72H70L74 50"/><rect class="o" x="53" y="57" width="14" height="14" rx="2"/><path d="M60 0V18M48 38V18H72V38"/></svg><b>Success</b><span>5.0</span></div>
+      <div class="rl-steps">
+      <div class="rl-s" style="--r:0.2"><svg viewBox="16 -2 98 76" aria-hidden="true"><path d="M86 52L89 72H107L110 52"/><rect class="o" x="53" y="58" width="14" height="14" rx="2"/><path d="M60 0V51M49 71V51H71V71"/></svg><div class="rl-p"><b>0.2</b><span>Grasp</span></div></div>
+      <div class="rl-s" style="--r:0.75"><svg viewBox="16 -2 98 76" aria-hidden="true"><path d="M86 52L89 72H107L110 52"/><path class="m" d="M60 68V48"/><rect class="o" x="53" y="28" width="14" height="14" rx="2"/><path d="M60 0V21M49 41V21H71V41"/></svg><div class="rl-p"><b>0.75</b><span>Lift</span></div></div>
+      <div class="rl-s" style="--r:0.9"><svg viewBox="16 -2 98 76" aria-hidden="true"><path class="m" d="M44 33H64"/><path d="M86 52L89 72H107L110 52"/><rect class="o" x="75" y="26" width="14" height="14" rx="2"/><path d="M82 0V19M71 39V19H93V39"/></svg><div class="rl-p"><b>0.9</b><span>Transport</span></div></div>
+      </div>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-reward">Figure 15.</a> <span class="fig-name">Reward for a pick-and-place task.</span> Each stage of an unfinished attempt stands at the partial credit it earns, up to 0.9; only finishing earns 5.0.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>We found it crucial that completing the task is rewarded far more than any intermediate step. Otherwise the model can settle for reliably collecting partial credit instead of finishing. The success checker is hardened against reward hacking, for example by requiring that the goal hold for at least half a second.</p>
+    <details class="inline-details"><summary>More on the RL setup</summary><div>
+      <ul>
+        <li>GRPO in the style of prime-rl <span class="cites">[<a class="cite" href="#ref-16">16</a>]</span> and Dr. GRPO <span class="cites">[<a class="cite" href="#ref-17">17</a>]</span>: no standard-deviation normalization and no per-sequence length normalization.</li>
+        <li>Partial credit: approach scales with the fingertip-to-object distance closed, lift with height up to 8 cm, and transport with the distance to the goal closed. The success reward includes a length penalty that favors faster finishes.</li>
+        <li>Turns without a tool call, and turns whose motion command fails validation, get a negative advantage regardless of the episode's score. Only those turns are penalized, not the whole episode. In earlier runs without these penalties, the two error rates reached 4% and 34%; with them, they fall to 0% and 3%.</li>
+      </ul>
+    </div></details>
+  </div>
+</section>
+
+<div class="chapter wide" id="sim-break" role="separator" aria-label="Simulation results"><span>Simulation results</span></div>
+
+<!-- RESULTS -->
+<section class="sec part" id="results" aria-labelledby="h-results">
+  <div class="col part-head"><h2 class="part-title" id="h-results">Results</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">RoboLab-120 results</h3>
+    <p>To test generalization to unseen tasks at scale, we evaluate on our bimanual YAM adaptation of RoboLab-120, none of whose 120 tasks are in training: ZAP reaches 74.0%, matching GPT-6 Astra and ahead of Claude Opus 5.5 <span class="cites">[<a class="cite" href="#ref-18">18</a>]</span>.</p>
+  </div>
+  <figure class="wide" id="fig-sim" style="max-width:980px">
+    <div class="bars one" id="sim-bars-yam"></div>
+    <figcaption><a class="fig-num" href="#fig-sim">Figure 16.</a> <span class="fig-name">RoboLab-120 in simulation.</span> Success on the benchmark's 120 tasks with the single Franka arm replaced by our two YAM arms. None of these tasks are in our training set.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="embodiment">
+    <h3 class="h-lead">Same checkpoint, new robot</h3>
+    <p>We take the same checkpoint, trained only on two YAM arms, and run it in simulation on a single-arm Franka. From the agent's point of view, only the system prompt describing the robot changes; the harness stays exactly the same. The Franka differs from the YAM in most of the ways that matter to a policy that outputs joint angles or action chunks: one arm instead of two, seven joints instead of six, a different gripper, different reach and different cameras.</p>
+    <p>ZAP is unaffected by these differences, because it commands end-effector poses and the harness handles the joints. On RoboLab-120 it reaches 55.9%, ahead of Lakeside and FLUX 3 Action <span class="cites">[<a class="cite" href="#ref-19">19</a>]</span>, the leading VLA and WAM policies on the current leaderboard <span class="cites">[<a class="cite" href="#ref-20">20</a>]</span>. What the model learned in simulation is not a mapping tied to the YAM arms, but how to move a gripper through space to get an object where it needs to go.</p>
+  </div>
+  <figure class="wide" id="fig-franka" style="max-width:980px">
+    <div class="bars one" id="sim-bars-franka"></div>
+    <figcaption><a class="fig-num" href="#fig-franka">Figure 17.</a> <span class="fig-name">The same motion skill on a new robot.</span> ZAP trained on the bimanual YAM, with no Franka training, against the leading policies on the RoboLab-120 leaderboard.</figcaption>
+  </figure>
+  <div class="col stack">
+    <details class="inline-details abl"><summary>Ablations</summary><div>
+      <p>Same recipe, better data: fine-tuning on 3.9k traces mined from a longer run, especially on the harder tasks, works far better than on 455 traces mined early in GRPO.</p>
+      <div class="bars one" id="abl-sft"></div>
+      <p>The recipe also holds at a smaller scale on another robot. We train a Qwen 3.5 9B directly on single-arm Franka tasks, none of them in RoboLab-120, with fine-tuning on 4.6k mined traces and then GRPO.</p>
+      <div class="bars one" id="abl-franka"></div>
+    </div></details>
+  </div>
+</section>
+
+<!-- MOTION, NOT UNDERSTANDING -->
+<section class="sec part" id="motion" aria-labelledby="h-motion">
+  <div class="col part-head"><h2 class="part-title" id="h-motion">Motion, not understanding</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Training changes motion, not understanding</h3>
+    <p>If training had changed semantic reasoning, the base model and ZAP would disagree on goals and perception. They do not. The two models agree on the target objects, destination and object order in more than 90% of scenes, and their perception calls return the same objects in 70%. Even when we restrict the comparison to episodes with matching perception, the gap in task success stays large: 9.0% for the base model against 73.6% for ZAP.</p>
+    <p>The difference is motion control. 85% of ZAP's motion calls are correct, against 36% of the base model's (<a href="#fig-motion">Figure 11</a>). Below, both models identify the butter box and plan the same pick-and-place, but only one of them can grasp it.</p>
+  </div>
+  <figure class="wide" id="fig-butter" style="max-width:1040px">
+    <div class="race pair">
+      <div class="lane">
+        <div class="lane-head"><span class="lane-name">Base Qwen 3.6 27B<small>before training</small></span></div>
+        <div data-video="butter_base" data-sync="butter" data-label="Reasoning"></div>
+      </div>
+      <div class="lane ours">
+        <div class="lane-head"><span class="lane-name">ZAP<small>27B, trained in sim</small></span></div>
+        <div data-video="butter_zap" data-sync="butter" data-label="Reasoning"></div>
+      </div>
+    </div>
+    <figcaption><a class="fig-num" href="#fig-butter">Figure 18.</a> <span class="fig-name">Same plan, different motion.</span> Same scene, both asked to place the smaller object in the gray bin; both correctly select the butter box to be picked up with the left arm. The base model stops 1.4 cm above the box and closes the gripper, missing the box. ZAP lowers the jaws around the box, lifts it, and drops it in the bin. Under each clip is the model's own reasoning at that step.</figcaption>
+  </figure>
+
+  <div class="col stack sub-sec" id="vla">
+    <h4 class="h-sub">Where the VLA breaks</h4>
+    <p>MolmoAct2 <span class="cites">[<a class="cite" href="#ref-21">21</a>]</span>, a public VLA for bimanual YAM arms, shows the opposite pattern to the base VLM: it can execute the required motions on these tasks, but struggles with semantic reasoning. It places a Rubik's cube in a bowl in all three trials, but fails all three when asked to place it <em>behind</em> the bowl, putting it inside instead. Although VLAs also start from VLMs, their ability to turn concepts such as <em>behind</em> into actions is constrained by the coverage of their robot training data.</p>
+  </div>
+  <figure class="col" id="fig-vla">
+    <div data-video="molmo_behind_bowl"></div>
+    <figcaption><a class="fig-num" href="#fig-vla">Figure 19.</a> <span class="fig-name">MolmoAct2, asked to put the cube behind the bowl.</span> Overhead camera. It grasps the cube cleanly and drops it into the bowl.</figcaption>
+  </figure>
+</section>
+
+<div class="chapter wide" id="hood-break" role="separator" aria-label="Under the hood"><span>Under the hood</span></div>
+
+<!-- UNDER THE HOOD -->
+<section class="sec part" id="how" aria-labelledby="h-how">
+  <div class="col part-head"><h2 class="part-title" id="h-how">Under the hood</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Orientation</h3>
+    <p>Each <code>move_to</code> gives an absolute position of the tool center point, in meters, and a full orientation, in a world frame shared by both arms. Perception reports object positions in the same frame and units, so a measured centroid can be used directly as a target. Orientation is given by three angles:</p>
+    <ul class="plain">
+      <li><b>Slot yaw ψ</b> is the heading of the jaw slot, the axis a held object lies along between the fingers. It is set along the object to be grasped.</li>
+      <li><b>Tilt τ</b> is the angle of the tool axis from straight down: 0° is top-down and 90° is horizontal. It chooses between a top-down and a side approach.</li>
+      <li><b>Tilt direction ϕ</b> is the compass direction the fingertips tip toward. It picks the side the tool comes in from.</li>
+    </ul>
+  </div>
+  <figure class="wide" id="fig-orientation" style="max-width:860px">
+    <div class="mount" id="orientation-mount">Interactive orientation widget</div>
+    <figcaption><a class="fig-num" href="#fig-orientation">Figure 20.</a> <span class="fig-name">Slot yaw, tilt, tilt direction.</span> Drag the sliders and notice that each angle changes exactly one thing about the gripper you can see.</figcaption>
+  </figure>
+  <div class="col stack">
+    <details class="inline-details"><summary>Why not Euler angles or quaternions?</summary><div>
+      <p>Neither states directly where the gripper points or how its jaws are aligned, the two quantities that decide a grasp. And a horizontal tool, as in a side grasp, lies at an Euler singularity, where a few degrees of physical error can show up as a change of about 100° in the reported angles. Our angles are ambiguous only when the tool points straight down or straight up, where tilt direction has no physical meaning.</p>
+    </div></details>
+  </div>
+
+  <div class="col stack sub-sec">
+    <h4 class="h-sub">What the model sees</h4>
+    <p>At every turn the model sees each camera's image, perception results, and the state of the robot. Perception runs continuously and asynchronously in the background on every camera stream, rather than as a tool the model calls and waits on. The model steers it only through <code>change_query</code>, which it can call at any time, for example to find a missed object or to segment part of one, such as the cap of a tube. Detections are not fused across cameras; the model decides which ones refer to the same object. In simulation, perception runs on the rendered images and depth, never on privileged object poses.</p>
+  </div>
+
+  <div class="col stack sub-sec">
+    <h4 class="h-sub">Inside one real episode</h4>
+    <p>To make this concrete, you can step through a real-rig episode turn by turn: what the model saw, what it thought, the tool call it made, and the report it got back.</p>
+  </div>
+  <figure class="wide" id="fig-episode">
+    <div class="mount" id="episode-mount">Episode explorer</div>
+    <figcaption><a class="fig-num" href="#fig-episode">Figure 21.</a> <span class="fig-name">Episode explorer.</span> Step through a real-rig episode: what the agent saw, what it reasoned, the call it made, and what came back.</figcaption>
+  </figure>
+</section>
+
+<!-- FAILURES -->
+<section class="sec part" id="failures" aria-labelledby="h-failures">
+  <div class="col part-head"><h2 class="part-title" id="h-failures">Failures</h2></div>
+  <div class="col stack">
+    <h3 class="h-lead">Where it still slips</h3>
+    <p>The model is not perfect on these new tasks, and its failures are informative. Below are two examples where it gets most of a task right but fails on one part of it.</p>
+  </div>
+  <figure class="wide" id="fig-fail-tubes">
+    <div data-video="fail_five_tubes"></div>
+    <figcaption><a class="fig-num" href="#fig-fail-tubes">Figure 22.</a> <span class="fig-name">Five test tubes.</span> Asked to place five test tubes in the rack, the model seats the first four, then drops the last one.</figcaption>
+  </figure>
+  <div class="col stack">
+    <p>In the second, the model must sort fruit into bins by color: orange on the left, yellow in the middle, red on the right. It reasons correctly about color, location and manipulation, and moves most of the fruit to the right place. However, it misses the last remaining red fruit in the left bin, possibly because of the bin's shadow.</p>
+  </div>
+  <figure class="wide" id="fig-fail-fruit">
+    <div data-video="fail_fruit_sort"></div>
+    <figcaption><a class="fig-num" href="#fig-fail-fruit">Figure 23.</a> <span class="fig-name">Sorting fruit by color.</span> Watch the left bin at the end: one small red fruit is still there when the model finishes.</figcaption>
+  </figure>
+</section>
+
+<!-- LESSONS -->
+<section class="sec part" id="lessons" aria-labelledby="h-lessons">
+  <div class="col part-head"><h2 class="part-title" id="h-lessons">What didn't work</h2></div>
+  <div class="col stack">
+    <p>Several choices in this report came from trying the obvious thing first. These are the ones we would most want to know about if we were starting again.</p>
+    <ul class="lessons">
+      <li><span><b>Grasp macros.</b> Relative moves and approach primitives raised the floor but capped the ceiling. We removed them and let the model plan each phase.</span></li>
+      <li><span><b>Euler angles and quaternions.</b> Side grasps sit near the Euler singularity, so small errors looked large. Slot yaw, tilt and tilt direction fixed this.</span></li>
+      <li><span><b>Binary reward.</b> On tasks with no successes, pass/fail gives no signal. The dense reward ladder does.</span></li>
+      <li><span><b>Overhead depth on the real rig.</b> In the real world, depth from the height of the overhead camera is often not accurate enough, and the policy would falsely rely on these perception coordinates. We found that simply turning off overhead depth allowed the policy to focus on the wrist-camera perception measurements. Surprisingly, the policy had no issue adjusting to this, even though in simulation it had reliable depth from all three cameras.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- TAKEAWAY -->
+<section class="sec part" id="takeaway" aria-labelledby="h-takeaway">
+  <div class="col part-head"><h2 class="part-title" id="h-takeaway">Takeaway</h2></div>
+  <div class="col stack">
+    <blockquote class="take">With the right factorization and post-training, a small open model is enough. Pretraining already knows what a task asks for; simulation only has to teach how to move. Trained on 40 simple simulated tasks, from its own successes, with no frontier teacher and no real robot data, a 27B open model matches GPT-6 Astra on real hardware at 3× the speed and 1/17 the cost. Adding a skill to ZAP means writing new simulated tasks, not collecting new robot demonstrations.</blockquote>
+  </div>
+</section>
+
+<!-- REFERENCES -->
+<section class="sec part" id="references" aria-labelledby="h-references">
+  <div class="col part-head"><h2 class="part-title" id="h-references">References</h2></div>
+  <div class="col stack">
+    <details id="refs-list"><summary>All references</summary><div>
+    <ol class="refs">
+        <li id="ref-1">OpenAI. <a href="https://deploymentsafety.openai.com/gpt-6-astra">GPT-6 Astra System Card</a>. 2026.</li>
+        <li id="ref-2">J. X. Yang, A. Khetan and S. Zhang. <a href="https://research.nvidia.com/labs/srl/projects/astranomy/">Astranomy: An Empirical Study of GPT-6 Astra as a Native Robot Policy</a>. NVIDIA Research project page, 2026.</li>
+        <li id="ref-3">W. Zhang et al. <a href="https://arxiv.org/abs/2609.24170">An Unexpected Robot Policy: Early Evaluations of GPT-6 Astra on RoboDojo and Beyond</a>. arXiv:2609.24170, 2026.</li>
+        <li id="ref-4">K. Williams. <a href="https://www.understandingrobots.org/p/openais-astra-model-is-shockingly">OpenAI's Astra Model Is Shockingly Good at Robotics</a>. Understanding Robots, October 1, 2026.</li>
+        <li id="ref-5">Z. Shao et al. <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a>. arXiv:2402.03300, 2024. (Introduces GRPO.)</li>
+        <li id="ref-6">J. X. Yang et al. <a href="https://arxiv.org/abs/2604.09860">RoboLab: A High-Fidelity Simulation Benchmark for Analysis of Task Generalist Policies</a>. RSS, 2026. arXiv:2604.09860.</li>
+        <li id="ref-7">Robocurve. <a href="https://github.com/robocurve/inspect-robots">Inspect Robots: The open-source evaluation framework for physical AI</a>. Software, 2026.</li>
+        <li id="ref-8">A. Menon et al. <a href="https://openai.robocurve.org/gpt-6-astra/">GPT-6 Astra on robot arms</a>. Robocurve, 2026.</li>
+        <li id="ref-9">W. Kwon et al. <a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for Large Language Model Serving with PagedAttention</a>. SOSP, 2023. (vLLM.)</li>
+        <li id="ref-10">M. Watts and Y. Cui. <a href="https://arxiv.org/abs/2610.10526">Rephrase Before You Act: Characterizing and Mitigating Language Sensitivity in Vision-Language-Action Models</a>. arXiv:2610.10526, 2026.</li>
+        <li id="ref-11">Qwen Team. <a href="https://qwen.ai/blog?id=qwen3.6-27b">Qwen3.6-27B: Flagship-Level Coding in a 27B Dense Model</a>. Blog post and model release, 2026.</li>
+        <li id="ref-12">NVIDIA. <a href="https://github.com/isaac-sim/IsaacSim">Isaac Sim</a>. Software, version 6.0.1.</li>
+        <li id="ref-13">H. Liu et al. <a href="https://arxiv.org/abs/2606.18363">Guava: Distilling Frontier VLMs into a Compact Agent through a Robotic Manipulation Harness</a>. arXiv:2606.18363, 2026.</li>
+        <li id="ref-14">Z. Li et al. <a href="https://arxiv.org/abs/2609.29394">RACaP: Agentic Reasoning, Acting, and Coding as Policies for Evolvable Robot Learning</a>. arXiv:2609.29394, 2026.</li>
+        <li id="ref-15">Z. Li et al. <a href="https://arxiv.org/abs/2609.29389">Robo-Harness K1: Harnessing Robot-Use Agents via Perception Augmentation</a>. arXiv:2609.29389, 2026.</li>
+        <li id="ref-16">Prime Intellect. <a href="https://github.com/PrimeIntellect-ai/prime-rl">prime-rl</a>. Software, 2025.</li>
+        <li id="ref-17">Z. Liu et al. <a href="https://arxiv.org/abs/2503.20783">Understanding R1-Zero-Like Training: A Critical Perspective</a>. COLM, 2025. arXiv:2503.20783. (Introduces Dr. GRPO.)</li>
+        <li id="ref-18">Anthropic. Claude Opus 5.5. Model release, 2026.</li>
+        <li id="ref-19">Black Forest Labs. <a href="https://bfl.ai/models/flux-3-action">FLUX 3 Action: A 7B World Action Model for Robot Control</a>. 2026.</li>
+        <li id="ref-20">NVIDIA. <a href="https://research.nvidia.com/labs/srl/projects/robolab/leaderboard.html">RoboLab Leaderboard</a>. 2026. Accessed October 18, 2026.</li>
+        <li id="ref-21">H. Fang et al. <a href="https://arxiv.org/abs/2605.02881">MolmoAct2: Action Reasoning Models for Real-world Deployment</a>. arXiv:2605.02881, 2026.</li>
+      </ol></div></details>
+  </div>
+</section>
+
+<!-- CITE -->
+<section class="sec part" id="cite" aria-labelledby="h-cite">
+  <div class="col part-head"><h2 class="part-title" id="h-cite">Citation</h2></div>
+  <div class="col stack">
+<pre class="bib" id="bibtex">@misc{pikus2026zap,
+  title  = {Pretraining Knows What, Simulation Teaches How: Compositional Generalization for Agentic Robotics},
+  author = {Pikus, Benjamin and Saunders, Daniel and Mironenco, Mircea and
+            Mohammadi, Salman and Mathew, Mathew and Zhu, Sirou and Makkar, Divya and
+            Huang, Xuhua and Li, Qinbo and Narasimhaswamy, Supreeth and
+            Cen, Siyuan and Xu, Dejia and Buch, Shyamal and Neff, Thomas},
+  year   = {2026},
+  eprint = {2610.35817},
+  archivePrefix = {arXiv},
+  note   = {Luma AI}
+}</pre>
+    <div class="copy-row"><button class="btn ghost" id="copy-bib" type="button">Copy BibTeX</button><span class="copied" id="copied" aria-live="polite"></span></div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wide">
+    <span class="wordmark">Luma AI</span>
+    <span>October 2026.</span>
+    <span class="foot-end"><button class="theme-btn" type="button" aria-label="Toggle dark theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg><span>Theme</span></button><a href="#top">Back to top</a></span>
+  </div>
+</footer>
+<div class="tip" id="tip" hidden></div>
+</body>
+</html>

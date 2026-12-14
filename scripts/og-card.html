@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Source for media/og.jpg (1200x630 social card). Re-render: serve the repo
+     (python3 scripts/serve.py), open http://localhost:8080/scripts/og-card.html
+     at a 1200x630 viewport and screenshot it. og-bg.jpg is media/hero.mp4 at 11.125 s. -->
+<html lang="en"><head><meta charset="utf-8"><title>OG card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0a0c12;font-family:Geist,sans-serif;color:#f0f2fc}
+.bg{position:absolute;inset:0;background:url(og-bg.jpg) no-repeat;background-size:1700px 956px;background-position:-10px -110px}
+.shade{position:absolute;inset:0;background:
+  linear-gradient(90deg,rgba(10,12,18,.88) 0%,rgba(10,12,18,.62) 34%,rgba(10,12,18,0) 58%),
+  linear-gradient(180deg,rgba(10,12,18,.35) 0%,rgba(10,12,18,0) 40%)}
+.t{position:absolute;left:68px;top:66px}
+.k{font:500 26px/1 "Geist Mono",monospace;letter-spacing:.06em;color:#adb5ca}
+.k b{font-weight:500;color:#93a8ff}
+h1{margin:30px 0 0;font-weight:500;font-size:84px;line-height:.98;letter-spacing:-.045em}
+h1 em{font-style:normal;color:#93a8ff}
+</style></head><body>
+<div class="bg"></div><div class="shade"></div>
+<div class="t">
+  <div class="k"><b>ZAP</b> · Zero-real Agent Policy</div>
+  <h1>Trained only<br>in <em>simulation.</em></h1>
+</div>
+</body></html>

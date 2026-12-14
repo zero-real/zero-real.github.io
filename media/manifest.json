@@ -1,0 +1,397 @@
+{
+ "videos": [
+  {
+   "id": "hero",
+   "file": "media/hero.mp4",
+   "poster": "media/hero.jpg",
+   "kind": "hero",
+   "speed": null,
+   "orig_duration_s": null,
+   "duration_s": 51.985,
+   "prompt": null,
+   "output_resolution": "1920x1080",
+   "v": "23c8fd51ec"
+  },
+  {
+   "id": "real_test_tube",
+   "file": "media/real_test_tube.mp4",
+   "poster": "media/real_test_tube.jpg",
+   "kind": "real",
+   "speed": 5,
+   "orig_duration_s": 207.867,
+   "duration_s": 41.6,
+   "prompt": "Place the test tube into a hole in the holder vertically. Make sure the cap is facing up and the conical tip is facing down",
+   "output_resolution": "1920x360",
+   "v": "b961491439"
+  },
+  {
+   "id": "real_test_tube_topleft",
+   "file": "media/real_test_tube_topleft.mp4",
+   "poster": "media/real_test_tube_topleft.jpg",
+   "kind": "real",
+   "speed": 5,
+   "orig_duration_s": 184.867,
+   "duration_s": 37.0,
+   "prompt": "Place the test tube in a hole at the top left of the rack",
+   "output_resolution": "1920x360",
+   "v": "60a8487dab"
+  },
+  {
+   "id": "real_handoff",
+   "file": "media/real_handoff.mp4",
+   "poster": "media/real_handoff.jpg",
+   "kind": "real",
+   "speed": 4,
+   "orig_duration_s": 112.0,
+   "duration_s": 28.0,
+   "prompt": "Place the test tube vertically into a hole in the red rack, cap up, conical tip down. Pick up the test tube with one arm, then hand it to the other arm in mid-air to do the placement.",
+   "output_resolution": "1920x360",
+   "v": "4984b128f6"
+  },
+  {
+   "id": "real_tictactoe",
+   "file": "media/real_tictactoe.mp4",
+   "poster": "media/real_tictactoe.jpg",
+   "kind": "real",
+   "speed": 6,
+   "orig_duration_s": 142.0,
+   "duration_s": 23.667,
+   "prompt": "The white board has a tic-tac-toe grid drawn on it. Draw an X in the middle square.",
+   "output_resolution": "1920x360",
+   "v": "f0d4950026"
+  },
+  {
+   "id": "real_chess",
+   "file": "media/real_chess.mp4",
+   "poster": "media/real_chess.jpg",
+   "kind": "real",
+   "speed": 4,
+   "orig_duration_s": 70.167,
+   "duration_s": 21.0,
+   "prompt": "It is black to move. Find black's checkmate-in-one.",
+   "output_resolution": "1920x360",
+   "v": "5297e51876"
+  },
+  {
+   "id": "fail_five_tubes",
+   "file": "media/fail_five_tubes.mp4",
+   "poster": "media/fail_five_tubes.jpg",
+   "kind": "real",
+   "speed": 8,
+   "orig_duration_s": 453.1,
+   "duration_s": 56.633,
+   "prompt": "Place every test tube on the table into a hole in the red rack, vertically, cap up and conical tip down.",
+   "output_resolution": "1920x360",
+   "v": "35ccce2e8d"
+  },
+  {
+   "id": "fail_fruit_sort",
+   "file": "media/fail_fruit_sort.mp4",
+   "poster": "media/fail_fruit_sort.jpg",
+   "kind": "real",
+   "speed": 12,
+   "orig_duration_s": 780.367,
+   "duration_s": 65.033,
+   "prompt": "Reorganize the fruit so each bin only has the same color fruit - orange fruit on the left, yellow in the middle, red on the right. When possible, move both hands at once for speed, but never put both arms into the same bin at the same time",
+   "output_resolution": "1920x360",
+   "v": "c683892ff3"
+  },
+  {
+   "id": "race_ours",
+   "file": "media/race_ours.mp4",
+   "poster": "media/race_ours.jpg",
+   "kind": "race",
+   "speed": 8,
+   "orig_duration_s": 137.2,
+   "duration_s": 17.133,
+   "prompt": "Place the can into the grey bin",
+   "output_resolution": "640x360",
+   "turn_starts_s": [
+    0.0,
+    1.8,
+    9.6,
+    15.1,
+    30.8,
+    44.1,
+    52.0,
+    67.8,
+    89.8,
+    102.9,
+    111.2,
+    126.2
+   ],
+   "v": "60b538679b"
+  },
+  {
+   "id": "race_astra",
+   "file": "media/race_astra.mp4",
+   "poster": "media/race_astra.jpg",
+   "kind": "race",
+   "speed": 8,
+   "orig_duration_s": 501.0,
+   "duration_s": 62.767,
+   "prompt": "Place the can into the grey bin",
+   "output_resolution": "640x360",
+   "turn_starts_s": [
+    0.0,
+    8.7,
+    20.8,
+    29.8,
+    57.5,
+    75.8,
+    100.1,
+    129.6,
+    153.9,
+    174.5,
+    196.0,
+    226.1,
+    248.6,
+    266.3,
+    289.8,
+    320.6,
+    348.7,
+    374.6,
+    398.0,
+    422.2,
+    441.7,
+    460.6,
+    484.8
+   ],
+   "v": "260f4cd6a8"
+  },
+  {
+   "id": "molmo_behind_bowl",
+   "file": "media/molmo_behind_bowl.mp4",
+   "poster": "media/molmo_behind_bowl.jpg",
+   "kind": "single",
+   "speed": 3,
+   "orig_duration_s": 16.0,
+   "duration_s": 5.4,
+   "prompt": "Put the rubiks cube behind the bowl",
+   "output_resolution": "640x360",
+   "v": "55635e2cc7"
+  },
+  {
+   "id": "qwen_base_real",
+   "file": "media/qwen_base_real.mp4",
+   "poster": "media/qwen_base_real.jpg",
+   "kind": "single",
+   "speed": 3,
+   "orig_duration_s": 22.0,
+   "duration_s": 7.433,
+   "prompt": "",
+   "output_resolution": "640x360",
+   "v": "c2457928e4"
+  },
+  {
+   "id": "teaser_test_tube",
+   "file": "media/teaser_test_tube.mp4",
+   "poster": "media/teaser_test_tube.jpg",
+   "kind": "teaser",
+   "speed": 4,
+   "prompt": "Place the test tube into a hole in the holder vertically. Make sure the cap is facing up and the conical tip is facing down",
+   "output_resolution": "640x360",
+   "v": "244a7433c5"
+  },
+  {
+   "id": "teaser_handoff",
+   "file": "media/teaser_handoff.mp4",
+   "poster": "media/teaser_handoff.jpg",
+   "kind": "teaser",
+   "speed": 4,
+   "prompt": "Place the test tube vertically into a hole in the red rack, cap up, conical tip down. Pick up the test tube with one arm, then hand it to the other arm in mid-air to do the placement.",
+   "output_resolution": "640x360",
+   "v": "9e1d1e28e1"
+  },
+  {
+   "id": "teaser_tictactoe",
+   "file": "media/teaser_tictactoe.mp4",
+   "poster": "media/teaser_tictactoe.jpg",
+   "kind": "teaser",
+   "speed": 6,
+   "prompt": "The white board has a tic-tac-toe grid drawn on it. Draw an X in the middle square.",
+   "output_resolution": "640x360",
+   "v": "634479eb41"
+  },
+  {
+   "id": "teaser_chess",
+   "file": "media/teaser_chess.mp4",
+   "poster": "media/teaser_chess.jpg",
+   "kind": "teaser",
+   "speed": 5,
+   "prompt": "It is black to move. Find black's checkmate-in-one.",
+   "output_resolution": "640x360",
+   "v": "7634ac2a1c"
+  },
+  {
+   "id": "iface_yam_sim",
+   "file": "media/iface_yam_sim.mp4",
+   "poster": "media/iface_yam_sim.jpg",
+   "kind": "teaser",
+   "speed": 2,
+   "prompt": "Pick up the banana and place it in the bowl",
+   "output_resolution": "1920x1080",
+   "v": "05b0538586"
+  },
+  {
+   "id": "iface_yam_real",
+   "file": "media/iface_yam_real.mp4",
+   "poster": "media/iface_yam_real.jpg",
+   "kind": "teaser",
+   "speed": 8,
+   "prompt": "Place the banana into the bowl",
+   "output_resolution": "1920x1080",
+   "v": "5e57d49964"
+  },
+  {
+   "id": "iface_franka_sim",
+   "file": "media/iface_franka_sim.mp4",
+   "poster": "media/iface_franka_sim.jpg",
+   "kind": "teaser",
+   "speed": 1.5,
+   "prompt": "Pick up the banana and place it in the bowl",
+   "output_resolution": "1920x1080",
+   "v": "b7c4719d55"
+  },
+  {
+   "id": "teaser_sim_jug",
+   "file": "media/teaser_sim_jug.mp4",
+   "poster": "media/teaser_sim_jug.jpg",
+   "kind": "teaser",
+   "speed": null,
+   "prompt": "Pick up the jug",
+   "output_resolution": "1920x1080",
+   "v": "f33a1b98b8"
+  },
+  {
+   "id": "teaser_sim_remote",
+   "file": "media/teaser_sim_remote.mp4",
+   "poster": "media/teaser_sim_remote.jpg",
+   "kind": "teaser",
+   "speed": 1.5,
+   "prompt": "Put the remote control on the keyboard",
+   "output_resolution": "1920x1080",
+   "v": "f7d0227960"
+  },
+  {
+   "id": "butter_base",
+   "file": "media/butter_base.mp4",
+   "poster": "media/butter_base.jpg",
+   "kind": "single",
+   "speed": 1,
+   "duration_s": 14.9,
+   "prompt": "Place the smaller object in the grey bin.",
+   "output_resolution": "1920x1080",
+   "segments": [
+    {
+     "start": 0,
+     "end": 4.0,
+     "prompt": "The smaller object is the ‘CRUNCHY’ box."
+    },
+    {
+     "start": 4.0,
+     "end": 8.0,
+     "prompt": "Pick up the smaller CRUNCHY box … with left arm"
+    },
+    {
+     "start": 8.0,
+     "end": 10.3,
+     "prompt": "The left_wrist view shows the FARM FRESH BUTTER box right below the gripper."
+    },
+    {
+     "start": 10.3,
+     "end": 12.433,
+     "prompt": "The gripper is now closed (measured_aperture_mm=0.0)."
+    },
+    {
+     "start": 12.433,
+     "end": 99,
+     "prompt": "The gripper lifted to z=0.15 but the box didn't come with it."
+    }
+   ],
+   "v": "f17eb0194a"
+  },
+  {
+   "id": "butter_zap",
+   "file": "media/butter_zap.mp4",
+   "poster": "media/butter_zap.jpg",
+   "kind": "single",
+   "speed": 1,
+   "duration_s": 14.9,
+   "prompt": "Place the smaller object in the grey bin.",
+   "output_resolution": "1920x1080",
+   "segments": [
+    {
+     "start": 0,
+     "end": 2.367,
+     "prompt": "I'll use the left arm to pick up the small object, lift above the rim, carry over the bin, release, and verify."
+    },
+    {
+     "start": 2.367,
+     "end": 4.7,
+     "prompt": "I have the small object in view, now I'll close the gripper and lift to verify retention."
+    },
+    {
+     "start": 4.7,
+     "end": 6.533,
+     "prompt": "Now I'll lift above the bin rim to verify the object is retained …"
+    },
+    {
+     "start": 6.533,
+     "end": 9.2,
+     "prompt": "The small object is retained in the left gripper."
+    },
+    {
+     "start": 9.2,
+     "end": 99,
+     "prompt": "I'm over the bin now. I'll release the object …"
+    }
+   ],
+   "v": "fabc7a06b0"
+  },
+  {
+   "id": "teaser_bananas",
+   "file": "media/teaser_bananas.mp4",
+   "poster": "media/teaser_bananas.jpg",
+   "kind": "teaser",
+   "speed": null,
+   "duration_s": 20.0,
+   "prompt": "Make sure there are 3 (three) bananas in the grey bin.",
+   "output_resolution": "640x360",
+   "v": "9d8afa1253"
+  },
+  {
+   "id": "teaser_rubiks",
+   "file": "media/teaser_rubiks.mp4",
+   "poster": "media/teaser_rubiks.jpg",
+   "kind": "teaser",
+   "speed": null,
+   "duration_s": 20.0,
+   "prompt": "place the rubiks cube in the bowl",
+   "output_resolution": "640x360",
+   "v": "6d920f6dca"
+  },
+  {
+   "id": "teaser_stack",
+   "file": "media/teaser_stack.mp4",
+   "poster": "media/teaser_stack.jpg",
+   "kind": "teaser",
+   "speed": null,
+   "duration_s": 20.0,
+   "prompt": "stack the left block onto the right block",
+   "output_resolution": "640x360",
+   "v": "43e6fa924d"
+  },
+  {
+   "id": "teaser_cup",
+   "file": "media/teaser_cup.mp4",
+   "poster": "media/teaser_cup.jpg",
+   "kind": "teaser",
+   "speed": null,
+   "duration_s": 20.0,
+   "prompt": "Put the white cup in the center of the table",
+   "output_resolution": "640x360",
+   "v": "7c3c6f8fe4"
+  }
+ ]
+}
